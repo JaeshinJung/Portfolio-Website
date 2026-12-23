@@ -998,6 +998,12 @@ body.ws {
     border-bottom: 1px solid var(--ws-line);
 }
 
+#ws-resources-resume {
+    padding-bottom: 10px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--ws-line);
+}
+
 /* Wide enough for sidebar + reading column + resources side by side. */
 @media (min-width: 1280px) {
     .ws-content {
