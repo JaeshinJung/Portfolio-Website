@@ -6,212 +6,321 @@
     <meta name="description" content="Admin Dashboard — Manage portfolio content.">
     <!-- Login-gated, but still served publicly: keep it out of search results. -->
     <meta name="robots" content="noindex, nofollow">
+    <meta name="color-scheme" content="dark">
     <title>Admin | Jaeshin Jung</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="workspace.css?release=start-here-20261025">
+    <link rel="stylesheet" href="admin.css">
 </head>
-<body>
+<body class="ws admin">
     <!-- ============================== -->
     <!-- LOGIN SCREEN                   -->
     <!-- ============================== -->
     <div id="login-view" class="login-screen">
-        <div class="login-box">
-            <h2>Admin Login</h2>
-            <input type="email" id="login-email" class="pixel-input" placeholder="Email">
-            <input type="password" id="login-password" class="pixel-input" placeholder="Password">
-            <button id="login-btn" class="pixel-btn">LOGIN</button>
-            <p id="login-error" class="login-error"></p>
-        </div>
+        <main class="login-box" aria-labelledby="login-heading">
+            <div class="ws-brand login-brand">
+                <span class="ws-brand-mark" aria-hidden="true">J</span>
+                <span class="ws-brand-text">
+                    <span class="ws-brand-name">Jae</span>
+                    <span class="ws-brand-sub">Workspace admin</span>
+                </span>
+            </div>
+            <h1 id="login-heading" class="login-title">Sign in</h1>
+            <p class="login-lede">Manage the content of your portfolio.</p>
+            <div class="form-group">
+                <label for="login-email">Email</label>
+                <input type="email" id="login-email" class="pixel-input" placeholder="you@example.com" autocomplete="username">
+            </div>
+            <div class="form-group">
+                <label for="login-password">Password</label>
+                <input type="password" id="login-password" class="pixel-input" placeholder="Password" autocomplete="current-password">
+            </div>
+            <button type="button" id="login-btn" class="pixel-btn login-submit">Sign in</button>
+            <p id="login-error" class="login-error" role="alert"></p>
+            <a class="login-back" href="index.html">← Back to portfolio</a>
+        </main>
     </div>
 
     <!-- ============================== -->
     <!-- DASHBOARD (hidden until login) -->
     <!-- ============================== -->
     <div id="dashboard-view" style="display:none;">
-        <nav>
-            <ul>
-                <li><a href="index.html">Home</a></li>
-                <li><a href="experience.html">Experience</a></li>
-                <li><a href="skills-awards.html">Skills</a></li>
-                <li><a href="admin.html" class="active">Admin</a></li>
-            </ul>
-        </nav>
+        <div class="ws-app">
+            <div class="ws-sidebar" id="admin-sidebar">
+                <div class="ws-sidebar-head">
+                    <a class="ws-brand" href="index.html">
+                        <span class="ws-brand-mark" aria-hidden="true">J</span>
+                        <span class="ws-brand-text">
+                            <span class="ws-brand-name">Jae</span>
+                            <span class="ws-brand-sub">Workspace admin</span>
+                        </span>
+                    </a>
+                    <button type="button" class="ws-icon-btn ws-drawer-close" id="admin-drawer-close" aria-label="Close navigation">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                    </button>
+                </div>
 
-        <div class="admin-dashboard">
-            <div class="admin-header">
-                <h1>&#9881; Dashboard</h1>
-                <div>
+                <nav class="ws-nav tab-nav" aria-label="Admin sections">
+                    <div class="ws-nav-group">
+                        <h2 class="ws-nav-label">Content</h2>
+                        <ul>
+                            <li><button type="button" class="ws-nav-link ws-nav-link-static tab-btn active" data-tab="home-tab" aria-current="page">
+                                <svg class="ws-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                    <path d="M3 11 12 4l9 7" /><path d="M5 10v10h14V10" /><path d="M10 20v-6h4v6" />
+                                </svg>
+                                <span class="ws-nav-text">Home <span class="admin-nav-hint">About</span></span></button></li>
+                            <li><button type="button" class="ws-nav-link ws-nav-link-static tab-btn" data-tab="projects-tab">
+                                <svg class="ws-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                    <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.6 3.9A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+                                </svg>
+                                <span class="ws-nav-text">Projects</span></button></li>
+                            <li><button type="button" class="ws-nav-link ws-nav-link-static tab-btn" data-tab="experiences-tab">
+                                <svg class="ws-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                    <path d="M4 7h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z" /><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /><path d="M2 13h20" />
+                                </svg>
+                                <span class="ws-nav-text">Experience</span></button></li>
+                            <li><button type="button" class="ws-nav-link ws-nav-link-static tab-btn" data-tab="skills-tab">
+                                <svg class="ws-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                    <path d="m8 6-6 6 6 6" /><path d="m16 6 6 6-6 6" />
+                                </svg>
+                                <span class="ws-nav-text">Skills</span></button></li>
+                        </ul>
+                    </div>
+                    <div class="ws-nav-group">
+                        <h2 class="ws-nav-label">Site</h2>
+                        <ul>
+                            <li><a class="ws-nav-link ws-nav-link-static" href="index.html" target="_blank" rel="noopener">
+                                <svg class="ws-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                    <path d="M14 4h6v6" /><path d="M20 4 10 14" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+                                </svg>
+                                <span class="ws-nav-text">View portfolio<span class="ws-sr"> (opens in a new tab)</span></span></a></li>
+                        </ul>
+                    </div>
+                </nav>
+
+                <div class="admin-account">
+                    <span class="admin-account-label">Signed in as</span>
                     <span id="user-email" class="admin-user-info"></span>
-                    <button id="logout-btn" class="pixel-btn danger logout-btn">Logout</button>
+                    <button type="button" id="logout-btn" class="ws-nav-link ws-nav-link-static logout-btn">
+                        <svg class="ws-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" />
+                        </svg>
+                        <span class="ws-nav-text">Log out</span>
+                    </button>
                 </div>
             </div>
 
-            <!-- Tabs -->
-            <div class="tab-nav">
-                <button class="tab-btn active" data-tab="home-tab">Home</button>
-                <button class="tab-btn" data-tab="projects-tab">Projects</button>
-                <button class="tab-btn" data-tab="experiences-tab">Experience</button>
-                <button class="tab-btn" data-tab="skills-tab">Skills</button>
-            </div>
+            <div class="ws-backdrop" id="admin-backdrop" hidden></div>
 
-            <!-- ===== HOME TAB ===== -->
-            <div id="home-tab" class="tab-content active">
-                <div class="admin-form">
-                    <h3>✎ Edit Home Page</h3>
-                    <div class="form-group">
-                        <label>Hero Title</label>
-                        <input type="text" id="home-hero-title" class="pixel-input" placeholder="Jaeshin Jung">
-                    </div>
-                    <div class="form-group">
-                        <label>Hero Subtitle</label>
-                        <input type="text" id="home-hero-subtitle" class="pixel-input" placeholder="Computer Science @ Texas A&M...">
-                    </div>
-                    <div class="form-group">
-                        <label>Profile Image URL</label>
-                        <input type="text" id="home-profile-img" class="pixel-input" placeholder="assets/avatar.png">
-                    </div>
-                    <div class="form-group">
-                        <label>About Me</label>
-                        <textarea id="home-about-me" class="pixel-input" rows="5" placeholder="Computer Science major..."></textarea>
-                    </div>
-                    <div class="form-actions">
-                        <button id="home-save-btn" class="pixel-btn">Save Home Content</button>
-                    </div>
-                </div>
-            </div>
+            <div class="ws-body">
+                <header class="ws-header">
+                    <button type="button" class="ws-icon-btn ws-menu-btn" id="admin-menu-btn" aria-label="Open navigation" aria-expanded="false" aria-controls="admin-sidebar">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+                    </button>
+                    <p class="ws-crumb">
+                        <span class="ws-crumb-group">Admin</span>
+                        <span class="ws-crumb-sep" aria-hidden="true">/</span>
+                        <span class="ws-crumb-page" id="admin-crumb-page">Home (About)</span>
+                    </p>
+                </header>
 
-            <!-- ===== PROJECTS TAB ===== -->
-            <div id="projects-tab" class="tab-content">
-                <div class="admin-form">
-                    <h3 id="project-form-title">+ Add Project</h3>
-                    <input type="hidden" id="project-edit-id">
-                    <div class="form-group">
-                        <label>Title</label>
-                        <input type="text" id="proj-title" class="pixel-input" placeholder="Project Name">
-                    </div>
-                    <div class="form-group">
-                        <label>Image URL</label>
-                        <input type="text" id="proj-image" class="pixel-input" placeholder="https://...">
-                    </div>
-                    <div class="form-group">
-                        <label class="pixel-checkbox-label">
-                            <input type="checkbox" id="proj-is-public" checked>
-                            <span class="pixel-checkbox-box"></span>
-                            Enable Public Repository?
-                        </label>
-                    </div>
-                    <div class="form-group" id="proj-repo-container">
-                        <label>Repository URL</label>
-                        <input type="text" id="proj-repo" class="pixel-input" placeholder="https://github.com/...">
-                    </div>
-                    <div class="form-group" id="proj-private-container" style="display:none;">
-                        <label>Private Message</label>
-                        <input type="text" id="proj-private-msg" class="pixel-input" value="Due to security regulations, the code is kept confidential.">
-                    </div>
-                    <div class="form-group">
-                        <label>Demo URL (optional)</label>
-                        <input type="text" id="proj-demo" class="pixel-input" placeholder="https://...">
-                    </div>
-                    <div class="form-group">
-                        <label>Play URL (optional — paste the itch.io embed code or a URL; empty hides PLAY)</label>
-                        <input type="text" id="proj-play" class="pixel-input" placeholder="itch.io &lt;iframe&gt; snippet or https://itch.io/embed-upload/...">
-                    </div>
-                    <div class="form-group">
-                        <label>Description</label>
-                        <textarea id="proj-desc" class="pixel-input" placeholder="Brief description..."></textarea>
-                    </div>
-                    <div class="form-group">
-                        <label>Tech Stack (one per line)</label>
-                        <textarea id="proj-stack" class="pixel-input" rows="5" placeholder="Unity&#10;C#&#10;HLSL"></textarea>
-                    </div>
-                    <div class="form-group">
-                        <label>Your Role (prose — what you actually did)</label>
-                        <textarea id="proj-role" class="pixel-input" rows="5" placeholder="Wrote the rendering pipeline and..."></textarea>
-                    </div>
-                    <div class="form-group">
-                        <label>What You Learned (one per line)</label>
-                        <textarea id="proj-learned" class="pixel-input" rows="5" placeholder="Line 1&#10;Line 2&#10;Line 3"></textarea>
-                    </div>
-                    <div class="form-group">
-                        <label>Order (number for sorting)</label>
-                        <input type="number" id="proj-order" class="pixel-input" placeholder="0" value="0">
-                    </div>
-                    <div class="form-actions">
-                        <button id="proj-save-btn" class="pixel-btn">Save</button>
-                        <button id="proj-cancel-btn" class="pixel-btn secondary" style="display:none;">Cancel</button>
-                    </div>
-                </div>
-                <h3 class="admin-section-title">Existing Projects</h3>
-                <div id="proj-list"></div>
-            </div>
+                <main class="admin-dashboard" id="admin-main" tabindex="-1">
 
-            <!-- ===== EXPERIENCE TAB ===== -->
-            <div id="experiences-tab" class="tab-content">
-                <div class="admin-form">
-                    <h3 id="exp-form-title">+ Add Experience</h3>
-                    <input type="hidden" id="exp-edit-id">
-                    <div class="form-group">
-                        <label>Role / Title</label>
-                        <input type="text" id="exp-role" class="pixel-input" placeholder="Squad Leader">
-                    </div>
-                    <div class="form-group">
-                        <label>Company / Organization</label>
-                        <input type="text" id="exp-company" class="pixel-input" placeholder="Republic of Korea Army">
-                    </div>
-                    <div class="form-group">
-                        <label>Location</label>
-                        <input type="text" id="exp-location" class="pixel-input" placeholder="Gangwon-do, South Korea">
-                    </div>
-                    <div class="form-group">
-                        <label>Date Range</label>
-                        <input type="text" id="exp-date" class="pixel-input" placeholder="July 2023 – Jan 2025">
-                    </div>
-                    <div class="form-group">
-                        <label>Achievements (one per line)</label>
-                        <textarea id="exp-achievements" class="pixel-input" rows="5" placeholder="Line 1&#10;Line 2&#10;Line 3"></textarea>
-                    </div>
-                    <div class="form-group">
-                        <label>Order (number for sorting)</label>
-                        <input type="number" id="exp-order" class="pixel-input" placeholder="0" value="0">
-                    </div>
-                    <div class="form-actions">
-                        <button id="exp-save-btn" class="pixel-btn">Save</button>
-                        <button id="exp-cancel-btn" class="pixel-btn secondary" style="display:none;">Cancel</button>
-                    </div>
-                </div>
-                <h3 class="admin-section-title">Existing Experience</h3>
-                <div id="exp-list"></div>
-            </div>
+                    <!-- ===== HOME TAB ===== -->
+                    <section id="home-tab" class="tab-content active" aria-labelledby="home-heading">
+                        <div class="admin-header">
+                            <p class="ws-eyebrow">Content</p>
+                            <h1 id="home-heading" class="ws-view-heading">Home (About)</h1>
+                            <p class="ws-lede">The introduction shown on the About page.</p>
+                        </div>
+                        <div class="admin-form">
+                            <h2 class="admin-form-title">✎ Edit Home Page</h2>
+                            <div class="form-group">
+                                <label for="home-hero-title">Hero Title</label>
+                                <input type="text" id="home-hero-title" class="pixel-input" placeholder="Jaeshin Jung">
+                            </div>
+                            <div class="form-group">
+                                <label for="home-hero-subtitle">Hero Subtitle</label>
+                                <input type="text" id="home-hero-subtitle" class="pixel-input" placeholder="Computer Science @ Texas A&M...">
+                            </div>
+                            <div class="form-group">
+                                <label for="home-profile-img">Profile Image URL</label>
+                                <input type="text" id="home-profile-img" class="pixel-input" placeholder="assets/avatar.png">
+                            </div>
+                            <div class="form-group">
+                                <label for="home-about-me">About Me</label>
+                                <textarea id="home-about-me" class="pixel-input" rows="8" placeholder="Computer Science major..."></textarea>
+                            </div>
+                            <div class="form-actions">
+                                <button type="button" id="home-save-btn" class="pixel-btn">Save Home Content</button>
+                            </div>
+                        </div>
+                    </section>
 
-            <!-- ===== SKILLS TAB ===== -->
-            <div id="skills-tab" class="tab-content">
-                <div class="admin-form">
-                    <h3 id="skill-form-title">+ Add Skill Category</h3>
-                    <input type="hidden" id="skill-edit-id">
-                    <div class="form-group">
-                        <label>Category Name (Level 1)</label>
-                        <input type="text" id="skill-category" class="pixel-input" placeholder="Programming Languages">
-                    </div>
-                    <div class="form-group">
-                        <label>Skills & Descriptions (One per line format: Skill Name | Description)</label>
-                        <textarea id="skill-items" class="pixel-input" rows="5" placeholder="C++ | High-performance graphics programming&#10;Unity | Technical art and tool development"></textarea>
-                    </div>
-                    <div class="form-group">
-                        <label>Order (number for sorting)</label>
-                        <input type="number" id="skill-order" class="pixel-input" placeholder="0" value="0">
-                    </div>
-                    <div class="form-actions">
-                        <button id="skill-save-btn" class="pixel-btn">Save</button>
-                        <button id="skill-cancel-btn" class="pixel-btn secondary" style="display:none;">Cancel</button>
-                    </div>
-                </div>
-                <h3 class="admin-section-title">Existing Skills</h3>
-                <div id="skill-list"></div>
+                    <!-- ===== PROJECTS TAB ===== -->
+                    <section id="projects-tab" class="tab-content" aria-labelledby="projects-heading">
+                        <div class="admin-header">
+                            <p class="ws-eyebrow">Content</p>
+                            <h1 id="projects-heading" class="ws-view-heading">Projects</h1>
+                            <p class="ws-lede">Add a project, or pick one from the list to edit.</p>
+                            <a class="admin-jump" href="#proj-list-panel">Jump to existing projects ↓</a>
+                        </div>
+                        <div class="admin-layout">
+                            <div class="admin-form">
+                                <h2 id="project-form-title" class="admin-form-title">+ Add Project</h2>
+                                <input type="hidden" id="project-edit-id">
+                                <div class="form-group">
+                                    <label for="proj-title">Title</label>
+                                    <input type="text" id="proj-title" class="pixel-input" placeholder="Project Name">
+                                </div>
+                                <div class="form-group">
+                                    <label for="proj-image">Image URL</label>
+                                    <input type="text" id="proj-image" class="pixel-input" placeholder="https://...">
+                                </div>
+                                <div class="form-group">
+                                    <label class="pixel-checkbox-label">
+                                        <input type="checkbox" id="proj-is-public" checked>
+                                        <span class="pixel-checkbox-box" aria-hidden="true"></span>
+                                        Enable Public Repository?
+                                    </label>
+                                </div>
+                                <div class="form-group" id="proj-repo-container">
+                                    <label for="proj-repo">Repository URL</label>
+                                    <input type="text" id="proj-repo" class="pixel-input" placeholder="https://github.com/...">
+                                </div>
+                                <div class="form-group" id="proj-private-container" style="display:none;">
+                                    <label for="proj-private-msg">Private Message</label>
+                                    <input type="text" id="proj-private-msg" class="pixel-input" value="Due to security regulations, the code is kept confidential.">
+                                </div>
+                                <div class="form-group">
+                                    <label for="proj-demo">Demo URL <span class="label-hint">(optional)</span></label>
+                                    <input type="text" id="proj-demo" class="pixel-input" placeholder="https://...">
+                                </div>
+                                <div class="form-group">
+                                    <label for="proj-play">Play URL <span class="label-hint">(optional — paste the itch.io embed code or a URL; empty hides PLAY)</span></label>
+                                    <input type="text" id="proj-play" class="pixel-input" placeholder="itch.io &lt;iframe&gt; snippet or https://itch.io/embed-upload/...">
+                                </div>
+                                <div class="form-group">
+                                    <label for="proj-desc">Description</label>
+                                    <textarea id="proj-desc" class="pixel-input" rows="3" placeholder="Brief description..."></textarea>
+                                </div>
+                                <div class="form-group">
+                                    <label for="proj-stack">Tech Stack <span class="label-hint">(one per line)</span></label>
+                                    <textarea id="proj-stack" class="pixel-input" rows="5" placeholder="Unity&#10;C#&#10;HLSL"></textarea>
+                                </div>
+                                <div class="form-group">
+                                    <label for="proj-role">Your Role <span class="label-hint">(prose — what you actually did)</span></label>
+                                    <textarea id="proj-role" class="pixel-input" rows="5" placeholder="Wrote the rendering pipeline and..."></textarea>
+                                </div>
+                                <div class="form-group">
+                                    <label for="proj-learned">What You Learned <span class="label-hint">(one per line)</span></label>
+                                    <textarea id="proj-learned" class="pixel-input" rows="5" placeholder="Line 1&#10;Line 2&#10;Line 3"></textarea>
+                                </div>
+                                <div class="form-group">
+                                    <label for="proj-order">Order <span class="label-hint">(number for sorting)</span></label>
+                                    <input type="number" id="proj-order" class="pixel-input" placeholder="0" value="0">
+                                </div>
+                                <div class="form-actions">
+                                    <button type="button" id="proj-save-btn" class="pixel-btn">Save</button>
+                                    <button type="button" id="proj-cancel-btn" class="pixel-btn secondary" style="display:none;">Cancel</button>
+                                </div>
+                            </div>
+                            <aside class="admin-list-panel" id="proj-list-panel" aria-labelledby="proj-list-heading">
+                                <h2 id="proj-list-heading" class="admin-section-title">Existing Projects</h2>
+                                <div id="proj-list" class="admin-list"></div>
+                            </aside>
+                        </div>
+                    </section>
+
+                    <!-- ===== EXPERIENCE TAB ===== -->
+                    <section id="experiences-tab" class="tab-content" aria-labelledby="experiences-heading">
+                        <div class="admin-header">
+                            <p class="ws-eyebrow">Content</p>
+                            <h1 id="experiences-heading" class="ws-view-heading">Experience</h1>
+                            <p class="ws-lede">Add a role, or pick one from the list to edit.</p>
+                            <a class="admin-jump" href="#exp-list-panel">Jump to existing experience ↓</a>
+                        </div>
+                        <div class="admin-layout">
+                            <div class="admin-form">
+                                <h2 id="exp-form-title" class="admin-form-title">+ Add Experience</h2>
+                                <input type="hidden" id="exp-edit-id">
+                                <div class="form-group">
+                                    <label for="exp-role">Role / Title</label>
+                                    <input type="text" id="exp-role" class="pixel-input" placeholder="Squad Leader">
+                                </div>
+                                <div class="form-group">
+                                    <label for="exp-company">Company / Organization</label>
+                                    <input type="text" id="exp-company" class="pixel-input" placeholder="Republic of Korea Army">
+                                </div>
+                                <div class="form-group">
+                                    <label for="exp-location">Location</label>
+                                    <input type="text" id="exp-location" class="pixel-input" placeholder="Gangwon-do, South Korea">
+                                </div>
+                                <div class="form-group">
+                                    <label for="exp-date">Date Range</label>
+                                    <input type="text" id="exp-date" class="pixel-input" placeholder="July 2023 – Jan 2025">
+                                </div>
+                                <div class="form-group">
+                                    <label for="exp-achievements">Achievements <span class="label-hint">(one per line)</span></label>
+                                    <textarea id="exp-achievements" class="pixel-input" rows="5" placeholder="Line 1&#10;Line 2&#10;Line 3"></textarea>
+                                </div>
+                                <div class="form-group">
+                                    <label for="exp-order">Order <span class="label-hint">(number for sorting)</span></label>
+                                    <input type="number" id="exp-order" class="pixel-input" placeholder="0" value="0">
+                                </div>
+                                <div class="form-actions">
+                                    <button type="button" id="exp-save-btn" class="pixel-btn">Save</button>
+                                    <button type="button" id="exp-cancel-btn" class="pixel-btn secondary" style="display:none;">Cancel</button>
+                                </div>
+                            </div>
+                            <aside class="admin-list-panel" id="exp-list-panel" aria-labelledby="exp-list-heading">
+                                <h2 id="exp-list-heading" class="admin-section-title">Existing Experience</h2>
+                                <div id="exp-list" class="admin-list"></div>
+                            </aside>
+                        </div>
+                    </section>
+
+                    <!-- ===== SKILLS TAB ===== -->
+                    <section id="skills-tab" class="tab-content" aria-labelledby="skills-heading">
+                        <div class="admin-header">
+                            <p class="ws-eyebrow">Content</p>
+                            <h1 id="skills-heading" class="ws-view-heading">Skills</h1>
+                            <p class="ws-lede">Add a skill category, or pick one from the list to edit.</p>
+                            <a class="admin-jump" href="#skill-list-panel">Jump to existing skills ↓</a>
+                        </div>
+                        <div class="admin-layout">
+                            <div class="admin-form">
+                                <h2 id="skill-form-title" class="admin-form-title">+ Add Skill Category</h2>
+                                <input type="hidden" id="skill-edit-id">
+                                <div class="form-group">
+                                    <label for="skill-category">Category Name <span class="label-hint">(Level 1)</span></label>
+                                    <input type="text" id="skill-category" class="pixel-input" placeholder="Programming Languages">
+                                </div>
+                                <div class="form-group">
+                                    <label for="skill-items">Skills &amp; Descriptions <span class="label-hint">(one per line: Skill Name | Description)</span></label>
+                                    <textarea id="skill-items" class="pixel-input" rows="6" placeholder="C++ | High-performance graphics programming&#10;Unity | Technical art and tool development"></textarea>
+                                </div>
+                                <div class="form-group">
+                                    <label for="skill-order">Order <span class="label-hint">(number for sorting)</span></label>
+                                    <input type="number" id="skill-order" class="pixel-input" placeholder="0" value="0">
+                                </div>
+                                <div class="form-actions">
+                                    <button type="button" id="skill-save-btn" class="pixel-btn">Save</button>
+                                    <button type="button" id="skill-cancel-btn" class="pixel-btn secondary" style="display:none;">Cancel</button>
+                                </div>
+                            </div>
+                            <aside class="admin-list-panel" id="skill-list-panel" aria-labelledby="skill-list-heading">
+                                <h2 id="skill-list-heading" class="admin-section-title">Existing Skills</h2>
+                                <div id="skill-list" class="admin-list"></div>
+                            </aside>
+                        </div>
+                    </section>
+                </main>
             </div>
         </div>
     </div>
 
     <!-- Toast -->
-    <div id="toast" class="toast"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <script type="module" src="admin.js"></script>
 </body>

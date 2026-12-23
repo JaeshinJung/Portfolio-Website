@@ -20,6 +20,13 @@ const loginPassword = document.getElementById('login-password');
 const loginError = document.getElementById('login-error');
 const userEmailEl = document.getElementById('user-email');
 const toastEl = document.getElementById('toast');
+// Drawer refs declared before the auth listener so closeDrawer() never hits a TDZ.
+const sidebarEl = document.getElementById('admin-sidebar');
+const backdropEl = document.getElementById('admin-backdrop');
+const menuBtn = document.getElementById('admin-menu-btn');
+const drawerCloseBtn = document.getElementById('admin-drawer-close');
+const drawerQuery = window.matchMedia('(max-width: 899.98px)');
+const wsBodyEl = dashboardView.querySelector('.ws-body');
 
 // ─── Auth State ──────────────────────────────────
 onAuthStateChanged(auth, user => {
@@ -33,6 +40,7 @@ onAuthStateChanged(auth, user => {
         loadExperiences();
         loadSkills();
     } else {
+        closeDrawer(false);
         loginView.style.display = 'flex';
         dashboardView.style.display = 'none';
     }
@@ -56,17 +64,72 @@ loginPassword.addEventListener('keydown', e => {
 });
 
 // ─── Logout ──────────────────────────────────────
-logoutBtn.addEventListener('click', () => signOut(auth));
+logoutBtn.addEventListener('click', () => {
+    closeDrawer(false);
+    signOut(auth);
+});
 
 // ─── Tabs ────────────────────────────────────────
+const crumbPageEl = document.getElementById('admin-crumb-page');
+const tabCrumbs = {
+    'home-tab': 'Home (About)',
+    'projects-tab': 'Projects',
+    'experiences-tab': 'Experience',
+    'skills-tab': 'Skills'
+};
+
+function activateTab(tabId) {
+    document.querySelectorAll('.tab-btn').forEach(b => {
+        const on = b.dataset.tab === tabId;
+        b.classList.toggle('active', on);
+        if (on) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+    });
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === tabId));
+    crumbPageEl.textContent = tabCrumbs[tabId] || '';
+}
+
 document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-        btn.classList.add('active');
-        document.getElementById(btn.dataset.tab).classList.add('active');
+        activateTab(btn.dataset.tab);
+        closeDrawer();
+        window.scrollTo({ top: 0 });
     });
 });
+
+// ─── Mobile drawer (matches workspace.css breakpoint) ─
+function openDrawer() {
+    sidebarEl.classList.add('is-open');
+    sidebarEl.setAttribute('role', 'dialog');
+    sidebarEl.setAttribute('aria-modal', 'true');
+    sidebarEl.setAttribute('aria-label', 'Navigation');
+    backdropEl.hidden = false;
+    menuBtn.setAttribute('aria-expanded', 'true');
+    document.documentElement.classList.add('ws-drawer-open');
+    if (wsBodyEl) wsBodyEl.inert = true;
+    drawerCloseBtn.focus();
+}
+
+// restoreFocus is false for logout/auth loss (menu button is about to be hidden).
+// Event objects passed by listeners are truthy, so they keep the default.
+function closeDrawer(restoreFocus = true) {
+    if (!sidebarEl.classList.contains('is-open')) return;
+    sidebarEl.classList.remove('is-open');
+    sidebarEl.removeAttribute('role');
+    sidebarEl.removeAttribute('aria-modal');
+    sidebarEl.removeAttribute('aria-label');
+    backdropEl.hidden = true;
+    menuBtn.setAttribute('aria-expanded', 'false');
+    document.documentElement.classList.remove('ws-drawer-open');
+    if (wsBodyEl) wsBodyEl.inert = false;
+    if (restoreFocus && drawerQuery.matches) menuBtn.focus();
+}
+
+menuBtn.addEventListener('click', openDrawer);
+drawerCloseBtn.addEventListener('click', closeDrawer);
+backdropEl.addEventListener('click', closeDrawer);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
+drawerQuery.addEventListener('change', e => { if (!e.matches) closeDrawer(); });
 
 // ─── Toast ───────────────────────────────────────
 function showToast(msg, isError = false) {
@@ -187,10 +250,12 @@ async function loadProjects() {
                 <p>${esc(d.description || '')}</p>
             </div>
             <div class="admin-item-actions">
-                <button class="pixel-btn secondary btn-sm" data-edit="${docSnap.id}">Edit</button>
-                <button class="pixel-btn danger btn-sm" data-del="${docSnap.id}">Del</button>
+                <button type="button" class="pixel-btn secondary btn-sm" data-edit="${docSnap.id}">Edit</button>
+                <button type="button" class="pixel-btn danger btn-sm" data-del="${docSnap.id}">Delete</button>
             </div>
         `;
+        item.querySelector('[data-edit]').setAttribute('aria-label', 'Edit ' + (d.title || 'Untitled'));
+        item.querySelector('[data-del]').setAttribute('aria-label', 'Delete ' + (d.title || 'Untitled'));
         // Edit
         item.querySelector('[data-edit]').addEventListener('click', () => {
             projEditId.value = docSnap.id;
@@ -316,10 +381,12 @@ async function loadExperiences() {
                 <p>${esc(d.company || '')} | ${esc(d.dateRange || '')}</p>
             </div>
             <div class="admin-item-actions">
-                <button class="pixel-btn secondary btn-sm" data-edit="${docSnap.id}">Edit</button>
-                <button class="pixel-btn danger btn-sm" data-del="${docSnap.id}">Del</button>
+                <button type="button" class="pixel-btn secondary btn-sm" data-edit="${docSnap.id}">Edit</button>
+                <button type="button" class="pixel-btn danger btn-sm" data-del="${docSnap.id}">Delete</button>
             </div>
         `;
+        item.querySelector('[data-edit]').setAttribute('aria-label', 'Edit ' + (d.role || 'Untitled'));
+        item.querySelector('[data-del]').setAttribute('aria-label', 'Delete ' + (d.role || 'Untitled'));
         item.querySelector('[data-edit]').addEventListener('click', () => {
             expEditId.value = docSnap.id;
             expRole.value = d.role || '';
@@ -331,10 +398,7 @@ async function loadExperiences() {
             expFormTitle.textContent = '✎ Edit Experience';
             expCancelBtn.style.display = 'inline-block';
             // Switch tab
-            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-            document.querySelector('[data-tab="experiences-tab"]').classList.add('active');
-            document.getElementById('experiences-tab').classList.add('active');
+            activateTab('experiences-tab');
             window.scrollTo({ top: 0, behavior: 'smooth' });
         });
         item.querySelector('[data-del]').addEventListener('click', async () => {
@@ -457,10 +521,12 @@ async function loadSkills() {
                 <p>${esc(d.items || '')}</p>
             </div>
             <div class="admin-item-actions">
-                <button class="pixel-btn secondary btn-sm" data-edit="${docSnap.id}">Edit</button>
-                <button class="pixel-btn danger btn-sm" data-del="${docSnap.id}">Del</button>
+                <button type="button" class="pixel-btn secondary btn-sm" data-edit="${docSnap.id}">Edit</button>
+                <button type="button" class="pixel-btn danger btn-sm" data-del="${docSnap.id}">Delete</button>
             </div>
         `;
+        item.querySelector('[data-edit]').setAttribute('aria-label', 'Edit ' + (d.category || 'Untitled'));
+        item.querySelector('[data-del]').setAttribute('aria-label', 'Delete ' + (d.category || 'Untitled'));
         item.querySelector('[data-edit]').addEventListener('click', () => {
             skillEditId.value = docSnap.id;
             skillCategory.value = d.category || '';
