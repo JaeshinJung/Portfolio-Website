@@ -199,6 +199,12 @@ button.ws-nav-link {
     font-size: 13px;
 }
 
+/* Help text under a field. */
+p.label-hint {
+    margin: 6px 0 0;
+    line-height: 1.5;
+}
+
 .pixel-input {
     display: block;
     width: 100%;

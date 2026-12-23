@@ -6,6 +6,9 @@
    protocol-checked before it reaches an href, src or iframe. */
 import { db } from './firebase-config.js';
 import { getDoc, getDocs, collection, doc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+import {
+    DEFAULT_RESUME_URL, DEFAULT_CERT_URL, safeResumeUrl, safeHttpsUrl, readLinkField,
+} from './site-links.js?release=resume-links-20261222';
 
 // ---- Small helpers ----
 
@@ -392,6 +395,8 @@ async function loadHome() {
             setProfileImage(data.profileImageUrl);
         }
 
+        applySiteLinks(data);
+
         if (typeof data.aboutMeText === 'string' && data.aboutMeText.trim()) {
             renderProse(homeAbout, data.aboutMeText);
         } else {
@@ -405,11 +410,86 @@ async function loadHome() {
         console.error('Error loading home:', err);
         homeTitle.textContent = FALLBACK_TITLE;
         homeSubtitle.textContent = FALLBACK_SUBTITLE;
+        applySiteLinks({}); // the read failed: fall back to the defaults
         homeAbout.replaceChildren();
         showStatus("Couldn't load the introduction.", true);
     } finally {
         finishLoading();
     }
+}
+
+// ---- Résumé and certificate links: siteContent/home ----
+
+// Read from the same siteContent/home document as the introduction (no extra
+// Firestore read). Rules for missing / blank / unsafe values live in
+// site-links.js. A local PDF downloads; an external one opens in a new tab,
+// since the download attribute is ignored cross-origin.
+
+const resumeSlots = [document.getElementById('start-resume'), document.getElementById('about-resume')];
+const resumeResources = document.getElementById('ws-resources-resume');
+const resumeResourceList = document.getElementById('resume-resource-list');
+// The certificate is a Skills item from the CMS; its verify link is added to
+// the matching item, whichever of home and skills loads first.
+const CERT_NAME = 'google ai professional certificate';
+let certHref = null;
+
+function applyCertLink(li) {
+    li.querySelector('.ws-cert-link')?.remove();
+    if (!certHref) return;
+    const a = el('a', 'ws-cert-link', 'Verify credential');
+    a.href = certHref;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.appendChild(el('span', 'ws-sr', ' (opens in a new tab)'));
+    li.appendChild(a);
+}
+
+function resumeAnchor(resume, className) {
+    const a = el('a', className);
+    a.href = resume.href;
+    if (resume.local) {
+        a.setAttribute('download', resume.filename);
+    } else {
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+    }
+    return a;
+}
+
+function resumeLabel(resume) {
+    return resume.local ? 'Download résumé (PDF)' : 'Open résumé (PDF)';
+}
+
+function applySiteLinks(data) {
+    const resume = readLinkField(data, 'resumeUrl', DEFAULT_RESUME_URL, safeResumeUrl);
+
+    resumeSlots.forEach(slot => {
+        slot.replaceChildren();
+        slot.hidden = !resume;
+        if (!resume) return;
+        const a = resumeAnchor(resume, 'ws-prompt ws-resume-link');
+        a.appendChild(navIcon(resume.local ? 'download' : 'external', 'ws-resume-icon'));
+        a.appendChild(el('span', null, resumeLabel(resume)));
+        if (!resume.local) a.appendChild(el('span', 'ws-sr', ' (opens in a new tab)'));
+        slot.appendChild(a);
+    });
+
+    resumeResourceList.replaceChildren();
+    resumeResources.hidden = !resume;
+    if (resume) {
+        const a = resumeAnchor(resume);
+        a.appendChild(el('span', 'ws-resource-name', resumeLabel(resume)));
+        a.appendChild(el('span', 'ws-resource-host', resume.local
+            ? 'PDF download'
+            : `${new URL(resume.href).hostname.replace(/^www\./, '')} · opens in a new tab`));
+        const li = el('li');
+        li.appendChild(a);
+        resumeResourceList.appendChild(li);
+    }
+
+    const cert = readLinkField(data, 'certificateUrl', DEFAULT_CERT_URL, safeHttpsUrl);
+    certHref = cert || null;
+    skillsBody.querySelectorAll('li[data-cert]').forEach(applyCertLink);
 }
 
 // ---- Introduction content: skills ----
@@ -496,6 +576,10 @@ function renderSkills() {
                     const li = el('li', 'ws-skill');
                     if (item.name) li.appendChild(el('span', 'ws-skill-name', item.name));
                     if (item.desc) li.appendChild(el('span', 'ws-skill-desc', item.desc));
+                    if (item.name.toLowerCase() === CERT_NAME) {
+                        li.dataset.cert = '';
+                        applyCertLink(li);
+                    }
                     ul.appendChild(li);
                 });
                 group.appendChild(ul);
@@ -634,6 +718,8 @@ const NAV_ICON_PATHS = {
         'M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
         'M2 13h20',
     ],
+    download: ['M12 4v11', 'm7 10 5 5 5-5', 'M5 20h14'],
+    external: ['M14 4h6v6', 'M20 4 11 13', 'M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'],
 };
 
 function navIcon(kind, className = 'ws-nav-icon') {

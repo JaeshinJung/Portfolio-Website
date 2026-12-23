@@ -9,6 +9,9 @@ import {
 import {
     collection, getDocs, addDoc, updateDoc, deleteDoc, doc, orderBy, query, getDoc, setDoc
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+import {
+    DEFAULT_RESUME_URL, DEFAULT_CERT_URL, safeResumeUrl, safeHttpsUrl,
+} from './site-links.js?release=resume-links-20261222';
 
 // ─── DOM References ──────────────────────────────
 const loginView = document.getElementById('login-view');
@@ -459,30 +462,56 @@ const homeHeroSubtitle = document.getElementById('home-hero-subtitle');
 const homeProfileImg = document.getElementById('home-profile-img');
 const homeAboutMe = document.getElementById('home-about-me');
 const homeSaveBtn = document.getElementById('home-save-btn');
+const homeResumeUrl = document.getElementById('home-resume-url');
+const homeCertUrl = document.getElementById('home-cert-url');
+
+// A missing field shows the site default, so saving without edits keeps it;
+// an explicitly blank field stays blank (the link is hidden on the site).
+function linkFieldValue(data, field, fallback) {
+    return typeof data[field] === 'string' ? data[field] : fallback;
+}
 
 async function loadHome() {
     try {
         const homeDoc = await getDoc(doc(db, 'siteContent', 'home'));
-        if (homeDoc.exists()) {
-            const data = homeDoc.data();
-            homeHeroTitle.value = data.heroTitle || '';
-            homeHeroSubtitle.value = data.heroSubtitle || '';
-            homeProfileImg.value = data.profileImageUrl || '';
-            homeAboutMe.value = data.aboutMeText || '';
-        }
+        const data = homeDoc.exists() ? homeDoc.data() : {};
+        homeHeroTitle.value = data.heroTitle || '';
+        homeHeroSubtitle.value = data.heroSubtitle || '';
+        homeProfileImg.value = data.profileImageUrl || '';
+        homeAboutMe.value = data.aboutMeText || '';
+        homeResumeUrl.value = linkFieldValue(data, 'resumeUrl', DEFAULT_RESUME_URL);
+        homeCertUrl.value = linkFieldValue(data, 'certificateUrl', DEFAULT_CERT_URL);
     } catch(e) {
         showToast('Failed to load home data', true);
     }
 }
 
 homeSaveBtn.addEventListener('click', async () => {
+    const resumeRaw = homeResumeUrl.value.trim();
+    const certRaw = homeCertUrl.value.trim();
+    const resume = resumeRaw ? safeResumeUrl(resumeRaw) : null;
+    const cert = certRaw ? safeHttpsUrl(certRaw) : '';
+    if (resumeRaw && !resume) {
+        showToast('Résumé URL must be an https:// link or a PDF in assets/ (e.g. assets/Jaeshin_Jung_Resume.pdf).', true);
+        homeResumeUrl.focus();
+        return;
+    }
+    if (certRaw && !cert) {
+        showToast('Certificate URL must be an https:// link.', true);
+        homeCertUrl.focus();
+        return;
+    }
+
     const data = {
         heroTitle: homeHeroTitle.value.trim(),
         heroSubtitle: homeHeroSubtitle.value.trim(),
         profileImageUrl: homeProfileImg.value.trim(),
-        aboutMeText: homeAboutMe.value.trim()
+        aboutMeText: homeAboutMe.value.trim(),
+        // Normalised values; '' hides the link on the site.
+        resumeUrl: resume ? resume.href : '',
+        certificateUrl: cert
     };
-    
+
     try {
         await setDoc(doc(db, 'siteContent', 'home'), data, { merge: true });
         showToast('Home Content saved');

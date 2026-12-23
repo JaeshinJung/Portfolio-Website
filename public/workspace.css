@@ -613,6 +613,21 @@ body.ws {
     color: var(--ws-accent);
 }
 
+/* Résumé link on Start here and About: a prompt pill with an icon. */
+.ws-resume {
+    margin: 24px 0 0;
+}
+
+.ws-resume-link {
+    gap: 8px;
+}
+
+.ws .ws-resume-icon {
+    width: 16px;
+    height: 16px;
+    color: var(--ws-accent);
+}
+
 .ws-start-featured {
     margin-top: 56px;
 }
@@ -780,6 +795,18 @@ body.ws {
     color: var(--ws-muted);
     font-size: 14px;
     overflow-wrap: anywhere;
+}
+
+/* Certifications: a static group after the Firestore categories. */
+.ws-cert {
+    margin-top: 32px;
+}
+
+.ws-cert-link {
+    align-self: flex-start;
+    margin-top: 6px;
+    font-size: 14px;
+    font-weight: 500;
 }
 
 /* ---- Record view: a project or an experience entry ---- */
@@ -1089,6 +1116,17 @@ body.ws {
 
     .ws-start-featured {
         margin-top: 40px;
+    }
+
+    .ws-resume {
+        margin-top: 20px;
+    }
+
+    /* Full-width tap target on narrow screens. */
+    .ws-resume-link {
+        display: flex;
+        justify-content: center;
+        min-height: 44px;
     }
 }
 

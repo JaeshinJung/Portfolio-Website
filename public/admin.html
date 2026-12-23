@@ -8,8 +8,8 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="color-scheme" content="dark">
     <title>Admin | Jaeshin Jung</title>
-    <link rel="stylesheet" href="workspace.css?release=start-here-20261025">
-    <link rel="stylesheet" href="admin.css">
+    <link rel="stylesheet" href="workspace.css?release=resume-links-20261222">
+    <link rel="stylesheet" href="admin.css?release=resume-links-20261222">
 </head>
 <body class="ws admin">
     <!-- ============================== -->
@@ -149,6 +149,20 @@
                             <div class="form-group">
                                 <label for="home-about-me">About Me</label>
                                 <textarea id="home-about-me" class="pixel-input" rows="8" placeholder="Computer Science major..."></textarea>
+                            </div>
+                            <div class="form-group">
+                                <label for="home-resume-url">Résumé URL <span class="label-hint">(shown on Start here, About and Resources)</span></label>
+                                <input type="text" id="home-resume-url" class="pixel-input" inputmode="url"
+                                    spellcheck="false" autocomplete="off" placeholder="assets/Jaeshin_Jung_Resume.pdf"
+                                    aria-describedby="home-resume-help">
+                                <p class="label-hint" id="home-resume-help">A PDF in assets/ (e.g. assets/Jaeshin_Jung_Resume.pdf) is offered as a download; an https:// link opens in a new tab. Leave blank and save to hide the résumé link.</p>
+                            </div>
+                            <div class="form-group">
+                                <label for="home-cert-url">Google AI Professional Certificate — verify URL <span class="label-hint">(Skills page)</span></label>
+                                <input type="text" id="home-cert-url" class="pixel-input" inputmode="url"
+                                    spellcheck="false" autocomplete="off" placeholder="https://coursera.org/verify/professional-cert/…"
+                                    aria-describedby="home-cert-help">
+                                <p class="label-hint" id="home-cert-help">Must be an https:// link; it opens in a new tab as "Verify credential". Leave blank and save to hide the link (the certificate stays listed).</p>
                             </div>
                             <div class="form-actions">
                                 <button type="button" id="home-save-btn" class="pixel-btn">Save Home Content</button>
@@ -322,6 +336,6 @@
     <!-- Toast -->
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="admin.js"></script>
+    <script type="module" src="admin.js?release=resume-links-20261222"></script>
 </body>
 </html>

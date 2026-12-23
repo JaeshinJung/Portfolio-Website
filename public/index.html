@@ -8,7 +8,7 @@
         content="Jaeshin Jung — portfolio of software engineering projects and experience.">
     <meta name="color-scheme" content="dark">
     <title>Jae — Jaeshin Jung | Portfolio</title>
-    <link rel="stylesheet" href="workspace.css?release=start-here-20261025">
+    <link rel="stylesheet" href="workspace.css?release=resume-links-20261222">
 </head>
 
 <body class="ws">
@@ -167,6 +167,10 @@
                                     <span class="ws-start-card-text">Get in touch</span></a></li>
                         </ul>
 
+                        <!-- Résumé link (siteContent/home.resumeUrl), filled in
+                             by workspace.js; stays hidden when blank. -->
+                        <p class="ws-resume" id="start-resume" hidden></p>
+
                         <!-- Featured sessions: links to existing records, built by
                              workspace.js from the already-loaded collections.
                              Hidden when none of them can be shown. -->
@@ -200,6 +204,8 @@
                             <p class="ws-skeleton" aria-hidden="true"></p>
                             <p class="ws-skeleton ws-skeleton-short" aria-hidden="true"></p>
                         </div>
+
+                        <p class="ws-resume" id="about-resume" hidden></p>
 
                         <div class="ws-prompts">
                             <h2 class="ws-section-label" id="prompts-label">Where to next</h2>
@@ -290,6 +296,10 @@
                         <h2 class="ws-card-title" id="resources-heading">Resources</h2>
                         <!-- Links and details for the selected record. -->
                         <div id="ws-resources-context" hidden></div>
+                        <div id="ws-resources-resume" hidden>
+                            <h3 class="ws-section-label">Résumé</h3>
+                            <ul class="ws-resource-list" id="resume-resource-list"></ul>
+                        </div>
                         <h3 class="ws-section-label">Contact</h3>
                         <ul class="ws-resource-list">
                             <li><a href="https://mail.google.com/mail/?view=cm&amp;to=jjshin2001@gmail.com" target="_blank"
@@ -305,7 +315,7 @@
         </div>
     </div>
 
-    <script type="module" src="workspace.js?release=start-here-20261025"></script>
+    <script type="module" src="workspace.js?release=resume-links-20261222"></script>
 </body>
 
 </html>
