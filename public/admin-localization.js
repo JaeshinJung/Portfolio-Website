@@ -47,6 +47,15 @@ export const KO_FIELDS = {
         { key: 'category', label: 'Category Name', enId: 'skill-category', type: 'text' },
         { key: 'items', label: 'Skills & Descriptions', enId: 'skill-items', type: 'pipeLines', rows: 6, hint: 'one per line: Skill Name | Description' },
     ],
+    // Records inside siteContent/home.certifications: admin.js saves
+    // collect() into each record's own `ko` map (payload() is not used —
+    // deleteField() is not allowed inside arrays). Blank → English shown.
+    certifications: [
+        { key: 'title', label: 'Title', enId: 'cert-title', type: 'text' },
+        { key: 'issuer', label: 'Issuer', enId: 'cert-issuer', type: 'text' },
+        { key: 'date', label: 'Date', enId: 'cert-date', type: 'text' },
+        { key: 'description', label: 'Description', enId: 'cert-desc', type: 'multiline', rows: 3 },
+    ],
 };
 
 // ─── Bundled translations (optional file) ────────────────────────────────
@@ -181,7 +190,7 @@ function closeDialog(owner) {
 // ─── Per-form editor ─────────────────────────────────────────────────────
 /**
  * @param {object} opts
- * @param {'home'|'projects'|'experiences'|'skills'} opts.formKey
+ * @param {'home'|'projects'|'experiences'|'skills'|'certifications'} opts.formKey
  * @param {string} opts.collectionName Firestore collection (for bundle lookup)
  * @param {HTMLElement} opts.mount     Container rendered into
  * @param {(msg:string, isError?:boolean)=>void} opts.showToast

@@ -67,8 +67,6 @@ const KO = {
     'Try again': '다시 시도',
     'Not found': '찾을 수 없음',
     'Language': '언어',
-    'Switch to English': 'Switch to English',
-    'Switch to Korean': '한국어로 보기',
 
     // Start here
     "Hi, I'm Jaeshin.": '안녕하세요, Jaeshin입니다.',
@@ -235,13 +233,20 @@ export function localize(kind, id, data, fields) {
     return out;
 }
 
-// Language toggle button: shows the language it switches to.
-export function mountToggle(button) {
-    if (!button) return;
-    const target = isKo ? 'en' : 'ko';
-    button.textContent = isKo ? 'EN' : '한국어';
-    button.lang = target;
-    button.setAttribute('aria-label', isKo ? 'Switch to English' : t('Switch to Korean'));
-    button.title = button.getAttribute('aria-label');
-    button.addEventListener('click', () => setLang(target));
+// Two always-visible buttons, EN and 한국어, inside `group` (a role="group"
+// element). The current language is pressed (aria-pressed="true") and
+// highlighted; pressing the other saves the preference and reloads, which
+// keeps the hash route. Each label is in its own language, so it is marked
+// with lang and needs no translation.
+export function mountLanguageSwitch(group) {
+    if (!group) return;
+    group.setAttribute('aria-label', t('Language'));
+    group.querySelectorAll('button[data-lang]').forEach(button => {
+        const target = button.dataset.lang;
+        if (!LANGS.includes(target)) return;
+        const pressed = target === lang;
+        button.setAttribute('aria-pressed', String(pressed));
+        button.classList.toggle('is-active', pressed);
+        button.addEventListener('click', () => setLang(target));
+    });
 }

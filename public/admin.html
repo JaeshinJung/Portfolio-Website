@@ -8,7 +8,7 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="color-scheme" content="dark">
     <title>Admin | Jaeshin Jung</title>
-    <link rel="stylesheet" href="workspace.css?release=resume-spacing-20261222">
+    <link rel="stylesheet" href="workspace.css?release=certs-20261229">
     <link rel="stylesheet" href="admin.css?release=ko-admin-20261229">
 </head>
 <body class="ws admin">
@@ -83,6 +83,11 @@
                                     <path d="m8 6-6 6 6 6" /><path d="m16 6 6 6-6 6" />
                                 </svg>
                                 <span class="ws-nav-text">Skills</span></button></li>
+                            <li><button type="button" class="ws-nav-link ws-nav-link-static tab-btn" data-tab="certifications-tab">
+                                <svg class="ws-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                    <circle cx="12" cy="9" r="5" /><path d="m9 13.5-1.5 7L12 18l4.5 2.5-1.5-7" />
+                                </svg>
+                                <span class="ws-nav-text">Certifications</span></button></li>
                         </ul>
                     </div>
                     <div class="ws-nav-group">
@@ -157,13 +162,7 @@
                                     aria-describedby="home-resume-help">
                                 <p class="label-hint" id="home-resume-help">A PDF in assets/ (e.g. assets/Jaeshin_Jung_Resume.pdf) is offered as a download; an https:// link opens in a new tab. Leave blank and save to hide the résumé link.</p>
                             </div>
-                            <div class="form-group">
-                                <label for="home-cert-url">Google AI Professional Certificate — verify URL <span class="label-hint">(Skills page)</span></label>
-                                <input type="text" id="home-cert-url" class="pixel-input" inputmode="url"
-                                    spellcheck="false" autocomplete="off" placeholder="https://coursera.org/verify/professional-cert/…"
-                                    aria-describedby="home-cert-help">
-                                <p class="label-hint" id="home-cert-help">Must be an https:// link; it opens in a new tab as "Verify credential". Leave blank and save to hide the link (the certificate stays listed).</p>
-                            </div>
+                            <p class="label-hint">Certificates and their verify links are edited in the <strong>Certifications</strong> tab.</p>
                             <div id="ko-home-panel" class="ko-panel"></div>
                             <div class="form-actions">
                                 <button type="button" id="home-save-btn" class="pixel-btn">Save Home Content</button>
@@ -315,6 +314,7 @@
                                 <div class="form-group">
                                     <label for="skill-items">Skills &amp; Descriptions <span class="label-hint">(one per line: Skill Name | Description)</span></label>
                                     <textarea id="skill-items" class="pixel-input" rows="6" placeholder="C++ | High-performance graphics programming&#10;Unity | Technical art and tool development"></textarea>
+                                    <p class="label-hint">A "Google AI Professional Certificate" line is never shown under Skills on the site — certifications are edited in the <strong>Certifications</strong> tab. Leaving the line here is harmless.</p>
                                 </div>
                                 <div class="form-group">
                                     <label for="skill-order">Order <span class="label-hint">(number for sorting)</span></label>
@@ -332,6 +332,61 @@
                             </aside>
                         </div>
                     </section>
+
+                    <!-- ===== CERTIFICATIONS TAB ===== -->
+                    <!-- Stored as siteContent/home.certifications; each save
+                         merges only that field. -->
+                    <section id="certifications-tab" class="tab-content" aria-labelledby="certifications-heading">
+                        <div class="admin-header">
+                            <p class="ws-eyebrow">Content</p>
+                            <h1 id="certifications-heading" class="ws-view-heading">Certifications</h1>
+                            <p class="ws-lede">Add a certificate, or pick one from the list to edit. Shown on the site's Certifications page.</p>
+                            <a class="admin-jump" href="#cert-list-panel">Jump to existing certifications ↓</a>
+                        </div>
+                        <div class="admin-layout">
+                            <div class="admin-form">
+                                <h2 id="cert-form-title" class="admin-form-title">+ Add Certification</h2>
+                                <input type="hidden" id="cert-edit-id">
+                                <div class="form-group">
+                                    <label for="cert-title">Title</label>
+                                    <input type="text" id="cert-title" class="pixel-input" placeholder="Google AI Professional Certificate" autocomplete="off">
+                                </div>
+                                <div class="form-group">
+                                    <label for="cert-issuer">Issuer <span class="label-hint">(optional)</span></label>
+                                    <input type="text" id="cert-issuer" class="pixel-input" placeholder="Google" autocomplete="off">
+                                </div>
+                                <div class="form-group">
+                                    <label for="cert-date">Date <span class="label-hint">(optional, shown as written)</span></label>
+                                    <input type="text" id="cert-date" class="pixel-input" placeholder="December 2026" autocomplete="off">
+                                </div>
+                                <div class="form-group">
+                                    <label for="cert-desc">Description <span class="label-hint">(optional)</span></label>
+                                    <textarea id="cert-desc" class="pixel-input" rows="3" placeholder="What the certificate covered..."></textarea>
+                                </div>
+                                <div class="form-group">
+                                    <label for="cert-verify">Verify URL <span class="label-hint">(optional)</span></label>
+                                    <input type="text" id="cert-verify" class="pixel-input" inputmode="url"
+                                        spellcheck="false" autocomplete="off" placeholder="https://coursera.org/verify/professional-cert/…"
+                                        aria-describedby="cert-verify-help">
+                                    <p class="label-hint" id="cert-verify-help">Must be an https:// link; it opens in a new tab as "Verify credential". Leave blank for no link.</p>
+                                </div>
+                                <div class="form-group">
+                                    <label for="cert-order">Order <span class="label-hint">(number for sorting)</span></label>
+                                    <input type="number" id="cert-order" class="pixel-input" placeholder="0" value="0">
+                                </div>
+                                <div id="ko-certifications-panel" class="ko-panel"></div>
+                                <div class="form-actions">
+                                    <button type="button" id="cert-save-btn" class="pixel-btn">Save</button>
+                                    <button type="button" id="cert-cancel-btn" class="pixel-btn secondary" style="display:none;">Cancel</button>
+                                </div>
+                            </div>
+                            <aside class="admin-list-panel" id="cert-list-panel" aria-labelledby="cert-list-heading">
+                                <h2 id="cert-list-heading" class="admin-section-title">Existing Certifications</h2>
+                                <p id="cert-list-note" class="label-hint" hidden></p>
+                                <div id="cert-list" class="admin-list"></div>
+                            </aside>
+                        </div>
+                    </section>
                 </main>
             </div>
         </div>
@@ -340,6 +395,6 @@
     <!-- Toast -->
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="admin.js?release=ko-admin-20261229"></script>
+    <script type="module" src="admin.js?release=certs-20261229"></script>
 </body>
 </html>

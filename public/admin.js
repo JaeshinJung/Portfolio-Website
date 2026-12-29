@@ -10,9 +10,10 @@ import {
     collection, getDocs, addDoc, updateDoc, deleteDoc, doc, orderBy, query, getDoc, setDoc
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 import {
-    DEFAULT_RESUME_URL, DEFAULT_CERT_URL, safeResumeUrl, safeHttpsUrl,
-} from './site-links.js?release=resume-links-20261222';
-import { createKoreanEditor } from './admin-localization.js?release=ko-admin-20261229';
+    DEFAULT_RESUME_URL, safeResumeUrl, safeHttpsUrl,
+    readCertifications, sortCertifications, certToFirestore,
+} from './site-links.js?release=certs-20261229';
+import { createKoreanEditor } from './admin-localization.js?release=certs-20261229';
 
 // ─── DOM References ──────────────────────────────
 const loginView = document.getElementById('login-view');
@@ -38,11 +39,11 @@ onAuthStateChanged(auth, user => {
         loginView.style.display = 'none';
         dashboardView.style.display = 'block';
         userEmailEl.textContent = user.email;
-        userEmailEl.textContent = user.email;
         loadHome();
         loadProjects();
         loadExperiences();
         loadSkills();
+        loadCertifications();
     } else {
         closeDrawer(false);
         loginView.style.display = 'flex';
@@ -79,7 +80,8 @@ const tabCrumbs = {
     'home-tab': 'Home (About)',
     'projects-tab': 'Projects',
     'experiences-tab': 'Experience',
-    'skills-tab': 'Skills'
+    'skills-tab': 'Skills',
+    'certifications-tab': 'Certifications'
 };
 
 function activateTab(tabId) {
@@ -160,6 +162,7 @@ const homeKo = koEditor('home', 'siteContent');
 const projKo = koEditor('projects', 'projects');
 const expKo = koEditor('experiences', 'experiences');
 const skillKo = koEditor('skills', 'skills');
+const certKo = koEditor('certifications', 'certifications');
 
 // Adds the `ko` payload unless it should be omitted (new doc, no Korean).
 function withKo(data, editor, mode) {
@@ -487,7 +490,8 @@ const homeProfileImg = document.getElementById('home-profile-img');
 const homeAboutMe = document.getElementById('home-about-me');
 const homeSaveBtn = document.getElementById('home-save-btn');
 const homeResumeUrl = document.getElementById('home-resume-url');
-const homeCertUrl = document.getElementById('home-cert-url');
+// The certificate verify link is edited only in the Certifications tab; this
+// form never reads or writes certificateUrl / certifications.
 
 // A missing field shows the site default, so saving without edits keeps it;
 // an explicitly blank field stays blank (the link is hidden on the site).
@@ -504,7 +508,6 @@ async function loadHome() {
         homeProfileImg.value = data.profileImageUrl || '';
         homeAboutMe.value = data.aboutMeText || '';
         homeResumeUrl.value = linkFieldValue(data, 'resumeUrl', DEFAULT_RESUME_URL);
-        homeCertUrl.value = linkFieldValue(data, 'certificateUrl', DEFAULT_CERT_URL);
         homeKo.load('home', data);
     } catch(e) {
         homeKo.reset();
@@ -514,17 +517,10 @@ async function loadHome() {
 
 homeSaveBtn.addEventListener('click', async () => {
     const resumeRaw = homeResumeUrl.value.trim();
-    const certRaw = homeCertUrl.value.trim();
     const resume = resumeRaw ? safeResumeUrl(resumeRaw) : null;
-    const cert = certRaw ? safeHttpsUrl(certRaw) : '';
     if (resumeRaw && !resume) {
         showToast('Résumé URL must be an https:// link or a PDF in assets/ (e.g. assets/Jaeshin_Jung_Resume.pdf).', true);
         homeResumeUrl.focus();
-        return;
-    }
-    if (certRaw && !cert) {
-        showToast('Certificate URL must be an https:// link.', true);
-        homeCertUrl.focus();
         return;
     }
 
@@ -533,9 +529,8 @@ homeSaveBtn.addEventListener('click', async () => {
         heroSubtitle: homeHeroSubtitle.value.trim(),
         profileImageUrl: homeProfileImg.value.trim(),
         aboutMeText: homeAboutMe.value.trim(),
-        // Normalised values; '' hides the link on the site.
-        resumeUrl: resume ? resume.href : '',
-        certificateUrl: cert
+        // Normalised value; '' hides the link on the site.
+        resumeUrl: resume ? resume.href : ''
     };
 
     try {
@@ -635,4 +630,235 @@ function resetSkillForm() {
     skillFormTitle.textContent = '+ Add Skill Category';
     skillCancelBtn.style.display = 'none';
     skillKo.reset();
+}
+
+// ============================================================
+// CERTIFICATIONS CRUD — siteContent/home.certifications
+// ============================================================
+// The whole list lives in one array field on siteContent/home (same rules
+// and public read as the rest of the document). Every add / edit / delete
+// re-reads the document, applies the change to the current list and writes
+// back ONLY `certifications` with { merge: true }, so no other home field
+// is touched. While the field has never been saved, the list is the legacy
+// default derived in site-links.js; the first save stores it as a real
+// array, and from then on (even when empty) the default never returns.
+const certTitle = document.getElementById('cert-title');
+const certIssuer = document.getElementById('cert-issuer');
+const certDate = document.getElementById('cert-date');
+const certDesc = document.getElementById('cert-desc');
+const certVerify = document.getElementById('cert-verify');
+const certOrder = document.getElementById('cert-order');
+const certEditId = document.getElementById('cert-edit-id');
+const certFormTitle = document.getElementById('cert-form-title');
+const certSaveBtn = document.getElementById('cert-save-btn');
+const certCancelBtn = document.getElementById('cert-cancel-btn');
+const certListEl = document.getElementById('cert-list');
+const certListNote = document.getElementById('cert-list-note');
+
+const homeRef = () => doc(db, 'siteContent', 'home');
+
+// loaded is false until a read succeeds; nothing is written before that.
+const certState = { loaded: false, legacy: false, items: [], busy: false };
+
+function newCertId() {
+    const rand = globalThis.crypto?.randomUUID?.()
+        || Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    return 'cert-' + rand;
+}
+
+function certSummary(c) {
+    const parts = [];
+    if (c.issuer) parts.push(c.issuer);
+    if (c.date) parts.push(c.date);
+    parts.push('order ' + c.order);
+    parts.push(c.verifyUrl ? 'verify link' : 'no verify link');
+    if (Object.keys(c.ko).length) parts.push('KO');
+    return parts.join(' · ');
+}
+
+function renderCertList() {
+    certListEl.replaceChildren();
+    certListNote.hidden = !(certState.loaded && certState.legacy);
+    certListNote.textContent = certState.legacy
+        ? 'Showing the default certificate derived from the older settings. It is not stored as a list yet: the first add, edit or delete saves the list, and the default is never restored after that.'
+        : '';
+
+    if (!certState.loaded) {
+        const p = document.createElement('p');
+        p.className = 'empty-state';
+        p.textContent = "Couldn't load certifications. Nothing can be saved until they load. ";
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'pixel-btn secondary btn-sm';
+        retry.textContent = 'Try again';
+        retry.addEventListener('click', loadCertifications);
+        p.appendChild(retry);
+        certListEl.appendChild(p);
+        return;
+    }
+    if (!certState.items.length) {
+        const p = document.createElement('p');
+        p.className = 'empty-state';
+        p.textContent = 'No certifications yet. The site shows "No certifications have been added yet."';
+        certListEl.appendChild(p);
+        return;
+    }
+
+    certState.items.forEach(c => {
+        const item = document.createElement('div');
+        item.className = 'admin-item';
+        const info = document.createElement('div');
+        info.className = 'admin-item-info';
+        const h4 = document.createElement('h4');
+        h4.textContent = c.title;
+        const p = document.createElement('p');
+        p.textContent = certSummary(c);
+        info.append(h4, p);
+
+        const actions = document.createElement('div');
+        actions.className = 'admin-item-actions';
+        const edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'pixel-btn secondary btn-sm';
+        edit.textContent = 'Edit';
+        edit.setAttribute('aria-label', 'Edit ' + c.title);
+        edit.addEventListener('click', () => editCert(c));
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'pixel-btn danger btn-sm';
+        del.textContent = 'Delete';
+        del.setAttribute('aria-label', 'Delete ' + c.title);
+        del.addEventListener('click', () => deleteCert(c));
+        actions.append(edit, del);
+
+        item.append(info, actions);
+        certListEl.appendChild(item);
+    });
+}
+
+async function loadCertifications() {
+    try {
+        const snap = await getDoc(homeRef());
+        const { legacy, items } = readCertifications(snap.exists() ? snap.data() : {});
+        Object.assign(certState, { loaded: true, legacy, items });
+    } catch (e) {
+        console.error('Error loading certifications:', e);
+        Object.assign(certState, { loaded: false, legacy: false, items: [] });
+        showToast('Failed to load certifications', true);
+    }
+    renderCertList();
+}
+
+// Re-reads the document, lets `change` edit the current list (returning an
+// error string to abort), then writes only `certifications`.
+async function writeCertifications(change, successMsg) {
+    if (!certState.loaded) {
+        showToast("Certifications haven't loaded — press Try again first.", true);
+        return false;
+    }
+    if (certState.busy) return false;
+    certState.busy = true;
+    certSaveBtn.disabled = true;
+    try {
+        const snap = await getDoc(homeRef());
+        const items = readCertifications(snap.exists() ? snap.data() : {}).items;
+        const error = change(items);
+        if (error) {
+            showToast(error, true);
+            return false;
+        }
+        const next = sortCertifications(items).map(certToFirestore);
+        await setDoc(homeRef(), { certifications: next }, { merge: true });
+        showToast(successMsg);
+        return true;
+    } catch (e) {
+        showToast('Error: ' + e.message, true);
+        return false;
+    } finally {
+        certState.busy = false;
+        certSaveBtn.disabled = false;
+        await loadCertifications();
+    }
+}
+
+function editCert(c) {
+    certEditId.value = c.id;
+    certTitle.value = c.title;
+    certIssuer.value = c.issuer;
+    certDate.value = c.date;
+    certDesc.value = c.description;
+    certVerify.value = c.verifyUrl;
+    certOrder.value = c.order;
+    certKo.load(c.id, c);
+    certFormTitle.textContent = '✎ Edit Certification';
+    certCancelBtn.style.display = 'inline-block';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    certTitle.focus({ preventScroll: true });
+}
+
+async function deleteCert(c) {
+    const note = certState.legacy
+        ? '\n\nThis saves the certification list; the default certificate will not come back.'
+        : '';
+    if (!confirm(`Delete the certification "${c.title}"?${note}`)) return;
+    const ok = await writeCertifications(items => {
+        const i = items.findIndex(x => x.id === c.id);
+        if (i === -1) return 'That certification was already removed.';
+        items.splice(i, 1);
+        return null;
+    }, 'Certification deleted');
+    if (ok && certEditId.value === c.id) resetCertForm();
+}
+
+certSaveBtn.addEventListener('click', async () => {
+    const editId = certEditId.value;
+    const verifyRaw = certVerify.value.trim();
+    const verifyUrl = verifyRaw ? safeHttpsUrl(verifyRaw) : '';
+    const record = {
+        id: editId || newCertId(),
+        title: certTitle.value.trim(),
+        issuer: certIssuer.value.trim(),
+        date: certDate.value.trim(),
+        description: certDesc.value.trim(),
+        verifyUrl,
+        order: parseInt(certOrder.value, 10) || 0,
+        ko: certKo.collect(),
+    };
+    if (!record.title) {
+        showToast('Title required', true);
+        certTitle.focus();
+        return;
+    }
+    if (verifyRaw && !verifyUrl) {
+        showToast('Verify URL must be an https:// link (or blank for no link).', true);
+        certVerify.focus();
+        return;
+    }
+
+    const ok = await writeCertifications(items => {
+        if (!editId) {
+            items.push(record);
+            return null;
+        }
+        const i = items.findIndex(x => x.id === editId);
+        if (i === -1) return 'This certification no longer exists — it may have been deleted. Cancel and add it again.';
+        items[i] = record;
+        return null;
+    }, editId ? 'Certification updated' : 'Certification added');
+    if (ok) resetCertForm();
+});
+
+certCancelBtn.addEventListener('click', resetCertForm);
+
+function resetCertForm() {
+    certEditId.value = '';
+    certTitle.value = '';
+    certIssuer.value = '';
+    certDate.value = '';
+    certDesc.value = '';
+    certVerify.value = '';
+    certOrder.value = '0';
+    certFormTitle.textContent = '+ Add Certification';
+    certCancelBtn.style.display = 'none';
+    certKo.reset();
 }

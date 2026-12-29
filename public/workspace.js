@@ -1,20 +1,21 @@
 /* Workspace shell for index.html: hash router, mobile navigation drawer, the
-   siteContent/home introduction, the skills categories, the certifications
-   (taken from the same skills read) and the projects/experiences records. No
+   siteContent/home introduction and certifications (one read), the skills
+   categories and the projects/experiences records. No
    dependencies, no build step. Every Firestore string is rendered with
    textContent, never innerHTML, and every Firestore URL is parsed and
    protocol-checked before it reaches an href, src or iframe. */
 import { db } from './firebase-config.js';
 import { getDoc, getDocs, collection, doc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 import {
-    DEFAULT_RESUME_URL, DEFAULT_CERT_URL, safeResumeUrl, safeHttpsUrl, readLinkField,
-} from './site-links.js?release=resume-links-20261222';
-import { t, applyStatic, mountToggle, localize } from './i18n.js?release=i18n-20261229';
+    DEFAULT_RESUME_URL, safeResumeUrl, safeHttpsUrl, readLinkField,
+    readCertifications, LEGACY_CERT_SKILL_NAME,
+} from './site-links.js?release=certs-20261229';
+import { t, isKo, applyStatic, mountLanguageSwitch, localize } from './i18n.js?release=certs-20261229';
 
-// Static labels in index.html, <html lang> and the EN/KO toggle. Runs before
-// any Firestore read resolves, so dynamic text is never overwritten.
+// Static labels in index.html, <html lang> and the EN / 한국어 buttons. Runs
+// before any Firestore read resolves, so dynamic text is never overwritten.
 applyStatic();
-mountToggle(document.getElementById('ws-lang-toggle'));
+mountLanguageSwitch(document.getElementById('ws-lang-switch'));
 
 // ---- Small helpers ----
 
@@ -131,9 +132,9 @@ function render({ moveFocus }) {
         meta = renderRecord(route);
     } else {
         clearRecord();
-        // Fetched the first time either view is opened, not on page load.
-        // Skills and Certifications share the one skills read.
-        if ((name === 'skills' || name === 'certifications') && skills.state === 'idle') loadSkills();
+        // Fetched the first time the view is opened, not on page load.
+        // Certifications come with the siteContent/home read instead.
+        if (name === 'skills' && skills.state === 'idle') loadSkills();
         meta = Object.hasOwn(VIEWS, name)
             ? { ...VIEWS[name], navKey: name }
             : { group: t('Workspace'), label: t('Not found'), navKey: null };
@@ -394,14 +395,24 @@ function finishLoading() {
     homeAbout.removeAttribute('aria-busy');
 }
 
+let homeVersion = 0; // a newer retry supersedes this load
+
 async function loadHome() {
+    const version = ++homeVersion;
     homeStatus.hidden = true;
     homeAbout.setAttribute('aria-busy', 'true');
+    certs.state = 'loading';
+    renderCertifications();
     try {
         const snap = await getDoc(doc(db, 'siteContent', 'home'));
+        if (version !== homeVersion) return;
         // Links are read from the source document; only text is localized.
         const source = snap.exists() ? snap.data() : {};
         const data = localize('siteContent', 'home', source, HOME_FIELDS);
+
+        certs.items = readCertifications(source).items;
+        certs.state = 'ready';
+        renderCertifications();
 
         homeTitle.textContent = typeof data.heroTitle === 'string' && data.heroTitle.trim()
             ? data.heroTitle : FALLBACK_TITLE;
@@ -423,7 +434,11 @@ async function loadHome() {
             homeAbout.appendChild(empty);
         }
     } catch (err) {
+        if (version !== homeVersion) return;
         console.error('Error loading home:', err);
+        certs.items = [];
+        certs.state = 'error';
+        renderCertifications();
         homeTitle.textContent = FALLBACK_TITLE;
         homeSubtitle.textContent = FALLBACK_SUBTITLE;
         applySiteLinks({}); // the read failed: fall back to the defaults
@@ -434,7 +449,7 @@ async function loadHome() {
     }
 }
 
-// ---- Résumé and certificate links: siteContent/home ----
+// ---- Résumé link: siteContent/home ----
 
 // Read from the same siteContent/home document as the introduction (no extra
 // Firestore read). Rules for missing / blank / unsafe values live in
@@ -444,32 +459,6 @@ async function loadHome() {
 const resumeSlots = [document.getElementById('start-resume'), document.getElementById('about-resume')];
 const resumeResources = document.getElementById('ws-resources-resume');
 const resumeResourceList = document.getElementById('resume-resource-list');
-// Certifications are Skills items from the CMS, matched on the English item
-// name (so the match survives translation) and shown on the Certifications
-// view instead of under Skills. `issuer` is the label under the name. The
-// verify link (siteContent/home certificateUrl) is added to the matching
-// card, whichever of home and skills loads first; with no usable URL the
-// card has no link at all.
-const CERTIFICATIONS = [
-    { name: 'google ai professional certificate', issuer: 'Google', verify: true },
-];
-let certHref = null;
-
-function certificationFor(enName) {
-    const key = enName.toLowerCase();
-    return CERTIFICATIONS.find(c => c.name === key) || null;
-}
-
-function applyCertLink(li) {
-    li.querySelector('.ws-cert-link')?.remove();
-    if (!certHref) return;
-    const a = el('a', 'ws-cert-link', t('Verify credential'));
-    a.href = certHref;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    a.appendChild(el('span', 'ws-sr', t(' (opens in a new tab)')));
-    li.appendChild(a);
-}
 
 function resumeAnchor(resume, className) {
     const a = el('a', className);
@@ -513,10 +502,6 @@ function applySiteLinks(data) {
         li.appendChild(a);
         resumeResourceList.appendChild(li);
     }
-
-    const cert = readLinkField(data, 'certificateUrl', DEFAULT_CERT_URL, safeHttpsUrl);
-    certHref = cert || null;
-    certBody.querySelectorAll('li[data-cert]').forEach(applyCertLink);
 }
 
 // ---- Introduction content: skills ----
@@ -541,18 +526,28 @@ const skillsHeading = document.getElementById('skills-heading');
 const certBody = document.getElementById('certifications-body');
 const certHeading = document.getElementById('certifications-heading');
 
-// 'idle' until Skills or Certifications is first opened. One read of the
-// skills collection fills both views.
-const skills = { state: 'idle', categories: [], certs: [], version: 0 };
+// 'idle' until Skills is first opened.
+const skills = { state: 'idle', categories: [], version: 0 };
+
+// Filled by loadHome() from siteContent/home.certifications (or the legacy
+// default, see site-links.js). Independent of the skills read.
+const certs = { state: 'loading', items: [] };
+
+// The older Skills line for the legacy certificate is never shown under
+// Skills: certifications live on their own view, edited in the admin
+// Certifications tab. Matched on the English item name, so it survives
+// translation.
+function isLegacyCertItem(enName) {
+    return enName.toLowerCase() === LEGACY_CERT_SKILL_NAME;
+}
 
 async function loadSkills() {
     const version = ++skills.version; // a newer retry supersedes this load
     skills.state = 'loading';
-    renderSkillViews();
+    renderSkills();
     try {
         const snap = await getDocs(collection(db, 'skills'));
         if (version !== skills.version) return;
-        const certs = [];
         const categories = [];
         snap.docs.forEach(s => {
             const source = s.data();
@@ -569,48 +564,33 @@ async function loadSkills() {
                 items: [],
                 order: Number(d.order) || 0,
             };
-            // Certification items move to the Certifications view, in the
-            // same order as they would have had under Skills.
-            items.forEach((item, i) => {
-                const cert = certificationFor(enItems[i].name);
-                if (cert) certs.push({ ...item, issuer: cert.issuer, verify: cert.verify, category, index: i });
-                else category.items.push(item);
-            });
-            // A category that held only certifications is not shown as an
-            // empty Skills group.
+            category.items = items.filter((item, i) => !isLegacyCertItem(enItems[i].name));
+            // A category that held only the legacy certificate is not shown
+            // as an empty Skills group.
             if (category.items.length || !enItems.length) categories.push(category);
         });
         // Client-side, by order, then category, then ID, like the records.
-        const byCategory = (a, b) => {
+        categories.sort((a, b) => {
             if (a.order !== b.order) return a.order - b.order;
             // English category, so the order is the same in both languages.
             if (a.sortKey !== b.sortKey) return a.sortKey < b.sortKey ? -1 : 1;
             return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-        };
-        categories.sort(byCategory);
-        certs.sort((a, b) => byCategory(a.category, b.category) || a.index - b.index);
+        });
         skills.categories = categories;
-        skills.certs = certs.map(({ name, desc, issuer, verify }) => ({ name, desc, issuer, verify }));
         skills.state = 'ready';
     } catch (err) {
         if (version !== skills.version) return;
         console.error('Error loading skills:', err);
         skills.categories = [];
-        skills.certs = [];
         skills.state = 'error';
     }
-    renderSkillViews();
-}
-
-function renderSkillViews() {
     renderSkills();
-    renderCertifications();
 }
 
-// The loading skeleton / error line shared by Skills and Certifications, or
-// null once the read has succeeded.
-function skillsStatus(box, errorMessage) {
-    if (skills.state === 'loading') {
+// The loading skeleton / error line for a view body, or null once the read
+// has succeeded.
+function loadStatus(state, box, errorMessage, onRetry) {
+    if (state === 'loading' || state === 'idle') {
         box.setAttribute('aria-busy', 'true');
         const sk = el('div', 'ws-prose');
         sk.setAttribute('aria-hidden', 'true');
@@ -618,14 +598,14 @@ function skillsStatus(box, errorMessage) {
         return sk;
     }
     box.removeAttribute('aria-busy');
-    return skills.state === 'error' ? statusLine(errorMessage, loadSkills) : null;
+    return state === 'error' ? statusLine(errorMessage, onRetry) : null;
 }
 
 function renderSkills() {
     const hadFocus = skillsBody.contains(document.activeElement);
     const parts = [];
 
-    const status = skillsStatus(skillsBody, t("Couldn't load skills."));
+    const status = loadStatus(skills.state, skillsBody, t("Couldn't load skills."), loadSkills);
     if (status) {
         parts.push(status);
     } else if (skills.state === 'ready' && !skills.categories.length) {
@@ -661,21 +641,39 @@ function renderCertifications() {
     const hadFocus = certBody.contains(document.activeElement);
     const parts = [];
 
-    const status = skillsStatus(certBody, t("Couldn't load certifications."));
+    const status = loadStatus(certs.state, certBody, t("Couldn't load certifications."), loadHome);
     if (status) {
         parts.push(status);
-    } else if (skills.state === 'ready' && !skills.certs.length) {
+    } else if (!certs.items.length) {
         parts.push(el('p', 'ws-empty', t('No certifications have been added yet.')));
-    } else if (skills.state === 'ready') {
+    } else {
         const ul = el('ul', 'ws-cert-list');
-        skills.certs.forEach(cert => {
+        certs.items.forEach(cert => {
+            // Korean from the record's ko map when set, else the English.
+            const field = f => (isKo && cert.ko[f]) || cert[f];
             const li = el('li', 'ws-cert');
-            if (cert.name) li.appendChild(el('h2', 'ws-cert-name', cert.name));
-            if (cert.issuer) li.appendChild(el('p', 'ws-cert-issuer', t('Issued by {issuer}', { issuer: cert.issuer })));
-            if (cert.desc) li.appendChild(el('p', 'ws-cert-desc', cert.desc));
-            if (cert.verify) {
-                li.dataset.cert = '';
-                applyCertLink(li);
+            li.appendChild(el('h2', 'ws-cert-name', field('title')));
+            const issuer = field('issuer');
+            const date = field('date');
+            if (issuer || date) {
+                const meta = el('p', 'ws-cert-issuer');
+                if (issuer) meta.appendChild(el('span', null, t('Issued by {issuer}', { issuer })));
+                if (issuer && date) meta.appendChild(el('span', 'ws-cert-sep', ' · '));
+                if (date) meta.appendChild(el('span', null, date));
+                li.appendChild(meta);
+            }
+            const desc = field('description');
+            if (desc) li.appendChild(el('p', 'ws-cert-desc', desc));
+            // Already validated (https only) by readCertifications(); checked
+            // again here so nothing else can reach the href.
+            const href = safeHttpsUrl(cert.verifyUrl);
+            if (href) {
+                const a = el('a', 'ws-cert-link', t('Verify credential'));
+                a.href = href;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                a.appendChild(el('span', 'ws-sr', t(' (opens in a new tab)')));
+                li.appendChild(a);
             }
             ul.appendChild(li);
         });

@@ -8,7 +8,7 @@
         content="Jaeshin Jung — portfolio of software engineering projects and experience.">
     <meta name="color-scheme" content="dark">
     <title>Jae — Jaeshin Jung | Portfolio</title>
-    <link rel="stylesheet" href="workspace.css?release=i18n-20261229">
+    <link rel="stylesheet" href="workspace.css?release=certs-20261229">
 </head>
 
 <body class="ws">
@@ -121,8 +121,12 @@
                     <span class="ws-crumb-sep" aria-hidden="true">/</span>
                     <span class="ws-crumb-page" id="ws-crumb-page">Start here</span>
                 </p>
-                <!-- EN/KO toggle, wired up by i18n.js (mountToggle). -->
-                <button type="button" class="ws-lang-btn" id="ws-lang-toggle" lang="ko">한국어</button>
+                <!-- EN / 한국어 buttons, wired up by i18n.js (mountLanguageSwitch):
+                     the current language is pressed. -->
+                <div class="ws-lang-switch" id="ws-lang-switch" role="group" aria-label="Language">
+                    <button type="button" class="ws-lang-btn" data-lang="en" lang="en" aria-pressed="false">EN</button>
+                    <button type="button" class="ws-lang-btn" data-lang="ko" lang="ko" aria-pressed="false">한국어</button>
+                </div>
             </header>
 
             <!-- ws-content-start (one centred column, no Resources) is the
@@ -238,10 +242,11 @@
                         <div id="skills-body"></div>
                     </section>
 
-                    <!-- Introduction / Certifications: certification items from
-                         the same skills read (matched by name in workspace.js),
-                         shown here instead of under Skills. The verify link
-                         comes from siteContent/home and is omitted when unset. -->
+                    <!-- Introduction / Certifications: siteContent/home
+                         certifications (edited in the admin Certifications
+                         tab), filled in by workspace.js from the same read as
+                         the introduction. A card has a verify link only when
+                         its URL is a valid https:// link. -->
                     <section class="ws-view" id="view-certifications" data-view="certifications"
                         aria-labelledby="certifications-heading" hidden>
                         <p class="ws-eyebrow" data-i18n>Introduction</p>
@@ -336,7 +341,7 @@
         </div>
     </div>
 
-    <script type="module" src="workspace.js?release=i18n-20261229"></script>
+    <script type="module" src="workspace.js?release=certs-20261229"></script>
 </body>
 
 </html>

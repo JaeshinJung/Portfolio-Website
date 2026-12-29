@@ -381,19 +381,29 @@ body.ws {
     color: var(--ws-text);
 }
 
-/* EN/KO toggle, pinned to the right end of the header. */
-.ws-lang-btn {
+/* EN / 한국어 buttons, pinned to the right end of the header. The crumb
+   shrinks (ellipsis) before the buttons do, so they never overflow. */
+.ws-lang-switch {
     flex: none;
+    display: inline-flex;
+    gap: 2px;
     margin-left: auto;
-    min-width: 44px;
-    height: 32px;
-    padding: 0 12px;
+    padding: 2px;
     border: 1px solid var(--ws-line);
     border-radius: 8px;
+}
+
+.ws-lang-btn {
+    min-width: 40px;
+    height: 28px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 6px;
     background: transparent;
     color: var(--ws-text-soft);
     font: inherit;
     font-size: 13px;
+    white-space: nowrap;
     cursor: pointer;
 }
 
@@ -402,9 +412,16 @@ body.ws {
     color: var(--ws-text);
 }
 
+.ws-lang-btn[aria-pressed="true"] {
+    background: var(--ws-accent-soft);
+    color: var(--ws-accent);
+    font-weight: 600;
+    cursor: default;
+}
+
 .ws-lang-btn:focus-visible {
-    outline: 2px solid var(--ws-line-strong);
-    outline-offset: 2px;
+    outline: 2px solid var(--ws-accent);
+    outline-offset: 1px;
 }
 
 /* ---- Content area ---- */
@@ -862,6 +879,10 @@ body.ws {
     font-size: 13px;
 }
 
+.ws-cert-sep {
+    color: var(--ws-muted);
+}
+
 .ws-cert-desc {
     margin: 4px 0 0;
     color: var(--ws-muted);
@@ -1133,6 +1154,11 @@ body.ws {
 
     .ws-header {
         padding: 0 16px;
+    }
+
+    .ws-lang-btn {
+        min-width: 36px;
+        padding: 0 8px;
     }
 
     .ws-content {
