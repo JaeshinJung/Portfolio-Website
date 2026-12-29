@@ -11,10 +11,11 @@
 // whose bundled English source still equals the document's current value — a
 // translation of outdated English is skipped rather than silently attached.
 //
-// "Korean → English" uses the browser's built-in Translator API when present
-// (no keys, no backend). Otherwise it opens a manual review dialog where the
-// Korean can be copied out and the English typed in. Either way the English
-// fields are replaced in one step, and only the existing Save button writes.
+// "Korean → English" and "English → Korean" use the browser's built-in
+// Translator API when present (no keys, no backend). Otherwise they open a
+// manual review dialog where the source text can be copied out and the
+// translation typed in. Either way the target fields are replaced in one step,
+// and only the existing Save button writes.
 
 import { deleteField } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
@@ -105,17 +106,25 @@ function normalize(field, value) {
     return text.replace(/\r\n/g, '\n').trim();
 }
 
+// ─── Translation directions ──────────────────────────────────────────────
+// `from`/`to` are 'ko' (the Korean inputs in this panel) or 'en' (the
+// English form fields, found by each field's enId).
+const DIRECTIONS = {
+    koToEn: { from: 'ko', to: 'en', fromName: 'Korean', toName: 'English', arrow: 'Korean → English' },
+    enToKo: { from: 'en', to: 'ko', fromName: 'English', toName: 'Korean', arrow: 'English → Korean' },
+};
+
 // ─── Translator API (Chrome built-in AI; absent elsewhere) ───────────────
-async function getBrowserTranslator(onProgress) {
+async function getBrowserTranslator(dir, onProgress) {
     const T = globalThis.Translator;
     if (!T || typeof T.create !== 'function') {
         return { error: 'This browser has no built-in Translator API.' };
     }
-    const opts = { sourceLanguage: 'ko', targetLanguage: 'en' };
+    const opts = { sourceLanguage: dir.from, targetLanguage: dir.to };
     try {
         const availability = typeof T.availability === 'function' ? await T.availability(opts) : 'available';
         if (availability === 'unavailable') {
-            return { error: 'The browser translator does not support Korean → English here.' };
+            return { error: `The browser translator does not support ${dir.arrow} here.` };
         }
         const translator = await T.create({
             ...opts,
@@ -132,7 +141,10 @@ async function getBrowserTranslator(onProgress) {
 async function translateLine(translator, line) {
     if (!line.trim()) return line;
     const out = await translator.translate(line.trim());
-    return String(out ?? '').trim();
+    const text = typeof out === 'string' ? out.trim() : '';
+    // Non-empty input must not silently become blank in the target field.
+    if (!text) throw new Error('the translator returned an empty result');
+    return text;
 }
 
 async function translateField(translator, field, text) {
@@ -164,13 +176,13 @@ function ensureDialog() {
     dialogEl.setAttribute('aria-labelledby', 'ko-dialog-title');
     dialogEl.innerHTML = `
         <form method="dialog" class="ko-dialog-inner">
-            <h2 id="ko-dialog-title" class="admin-form-title">Korean → English (manual review)</h2>
+            <h2 id="ko-dialog-title" class="admin-form-title"></h2>
             <p class="label-hint ko-dialog-reason"></p>
-            <p class="label-hint">Copy the Korean into a translator of your choice, then paste or type the English below. Nothing changes in the form until you press <strong>Apply to form</strong>, and nothing is saved until you press the form's Save button.</p>
+            <p class="label-hint ko-dialog-help"></p>
             <div class="ko-dialog-fields"></div>
             <div class="form-actions">
                 <button type="button" class="pixel-btn" data-ko-apply>Apply to form</button>
-                <button type="button" class="pixel-btn secondary" data-ko-copy>Copy Korean</button>
+                <button type="button" class="pixel-btn secondary" data-ko-copy></button>
                 <button type="button" class="pixel-btn secondary" data-ko-close>Cancel</button>
             </div>
         </form>
@@ -213,14 +225,18 @@ export function createKoreanEditor({ formKey, collectionName, mount, showToast }
             <div class="ko-fields"></div>
             <p class="label-hint ko-status" role="status" aria-live="polite"></p>
             <div class="ko-actions">
-                <button type="button" class="pixel-btn secondary btn-sm" data-ko-translate>Korean → English</button>
-                <span class="label-hint">Replaces the English fields above with a translation of the Korean ones. Review, then Save.</span>
+                <button type="button" class="pixel-btn secondary btn-sm" data-ko-translate="enToKo">English → Korean</button>
+                <button type="button" class="pixel-btn secondary btn-sm" data-ko-translate="koToEn">Korean → English</button>
+                <span class="label-hint">English → Korean fills the Korean fields below from the English form; Korean → English fills the English fields above from the Korean. Only filled source fields are translated. You confirm before any filled field is replaced, and nothing is stored until you press Save.</span>
             </div>
         </details>
     `;
     const fieldsEl = mount.querySelector('.ko-fields');
     const statusEl = mount.querySelector('.ko-status');
-    const translateBtn = mount.querySelector('[data-ko-translate]');
+    const translateBtns = {
+        koToEn: mount.querySelector('[data-ko-translate="koToEn"]'),
+        enToKo: mount.querySelector('[data-ko-translate="enToKo"]'),
+    };
 
     for (const f of fields) {
         const id = `ko-${formKey}-${f.key}`;
@@ -324,59 +340,88 @@ export function createKoreanEditor({ formKey, collectionName, mount, showToast }
         return map;
     }
 
-    // Write all English values at once; nothing is written on failure.
-    function applyEnglish(values) {
+    // Element holding a field's text on one side: 'ko' = this panel's input,
+    // 'en' = the English form field (null if that form lacks it).
+    function sideEl(f, side) {
+        return side === 'ko' ? inputs[f.key] : document.getElementById(f.enId);
+    }
+
+    function sideText(f, side) {
+        return sideEl(f, side)?.value ?? '';
+    }
+
+    // Write all target values at once; nothing is written on failure. Values
+    // are plain form text, so list / "Name | Description" line structure is
+    // kept exactly as each textarea expects it.
+    function applyTo(side, values) {
         for (const f of fields) {
             if (!(f.key in values)) continue;
-            const el = document.getElementById(f.enId);
+            const el = sideEl(f, side);
             if (!el) continue;
             el.value = values[f.key];
             el.dispatchEvent(new Event('input', { bubbles: true }));
         }
     }
 
-    function sourceFields() {
-        return fields.filter(f => inputs[f.key].value.trim());
+    // Fields with source text that also have somewhere to write the result.
+    function sourceFields(dir) {
+        return fields.filter(f => sideText(f, dir.from).trim() && sideEl(f, dir.to));
     }
 
-    function openManualDialog(reason) {
-        const sources = sourceFields();
+    // Both direction buttons are disabled together; only the active one
+    // shows progress text.
+    function setBusy(on, activeKey, label) {
+        busy = on;
+        for (const [key, btn] of Object.entries(translateBtns)) {
+            btn.disabled = on;
+            btn.textContent = on && key === activeKey && label ? label : DIRECTIONS[key].arrow;
+        }
+    }
+
+    function openManualDialog(dir, reason) {
+        const sources = sourceFields(dir);
         const dlg = ensureDialog();
         dialogOwner = api;
+        dlg.querySelector('#ko-dialog-title').textContent = `${dir.arrow} (manual review)`;
         dlg.querySelector('.ko-dialog-reason').textContent = reason || '';
+        dlg.querySelector('.ko-dialog-help').innerHTML =
+            `Copy the ${dir.fromName} into a translator of your choice, then paste or type the ${dir.toName} beside it. ` +
+            'Nothing changes in the form until you press <strong>Apply to form</strong>, ' +
+            "and nothing is saved until you press the form's Save button.";
         const list = dlg.querySelector('.ko-dialog-fields');
         list.innerHTML = '';
         const targets = {};
         for (const f of sources) {
             const wrap = document.createElement('div');
             wrap.className = 'ko-dialog-field';
-            const koId = `ko-dlg-src-${formKey}-${f.key}`;
-            const enId = `ko-dlg-en-${formKey}-${f.key}`;
+            const srcId = `ko-dlg-src-${formKey}-${f.key}`;
+            const tgtId = `ko-dlg-tgt-${formKey}-${f.key}`;
             wrap.innerHTML = `
-                <div class="form-group"><label for="${koId}"></label>
-                    <textarea id="${koId}" class="pixel-input" lang="ko" readonly rows="3"></textarea></div>
-                <div class="form-group"><label for="${enId}"></label>
-                    <textarea id="${enId}" class="pixel-input" lang="en" rows="3"></textarea></div>
+                <div class="form-group"><label for="${srcId}"></label>
+                    <textarea id="${srcId}" class="pixel-input" lang="${dir.from}" readonly rows="3"></textarea></div>
+                <div class="form-group"><label for="${tgtId}"></label>
+                    <textarea id="${tgtId}" class="pixel-input" lang="${dir.to}" rows="3"></textarea></div>
             `;
-            const [koLabel, enLabel] = wrap.querySelectorAll('label');
-            koLabel.textContent = f.label + ' — Korean';
-            enLabel.textContent = f.label + ' — English';
-            const koArea = wrap.querySelector('#' + koId);
-            const enArea = wrap.querySelector('#' + enId);
-            koArea.value = inputs[f.key].value;
-            enArea.value = document.getElementById(f.enId)?.value || '';
-            const lines = Math.max(koArea.value.split('\n').length, enArea.value.split('\n').length);
-            koArea.rows = enArea.rows = Math.min(10, Math.max(f.type === 'text' ? 1 : 3, lines));
-            targets[f.key] = enArea;
+            const [srcLabel, tgtLabel] = wrap.querySelectorAll('label');
+            srcLabel.textContent = `${f.label} — ${dir.fromName}`;
+            tgtLabel.textContent = `${f.label} — ${dir.toName}`;
+            const srcArea = wrap.querySelector('#' + srcId);
+            const tgtArea = wrap.querySelector('#' + tgtId);
+            srcArea.value = sideText(f, dir.from);
+            tgtArea.value = sideText(f, dir.to);
+            const lines = Math.max(srcArea.value.split('\n').length, tgtArea.value.split('\n').length);
+            srcArea.rows = tgtArea.rows = Math.min(10, Math.max(f.type === 'text' ? 1 : 3, lines));
+            targets[f.key] = tgtArea;
             list.appendChild(wrap);
         }
 
         const gen = generation;
         const applyBtn = dlg.querySelector('[data-ko-apply]');
         const copyBtn = dlg.querySelector('[data-ko-copy]');
-        // Replace listeners from any previous owner.
+        // Replace listeners from any previous owner / direction.
         const freshApply = applyBtn.cloneNode(true);
         const freshCopy = copyBtn.cloneNode(true);
+        freshCopy.textContent = `Copy ${dir.fromName}`;
         applyBtn.replaceWith(freshApply);
         copyBtn.replaceWith(freshCopy);
 
@@ -384,21 +429,21 @@ export function createKoreanEditor({ formKey, collectionName, mount, showToast }
             if (gen !== generation) { closeDialog(); return; }
             const values = {};
             for (const f of sources) values[f.key] = targets[f.key].value.replace(/\r\n/g, '\n').trim();
-            applyEnglish(values);
+            applyTo(dir.to, values);
             closeDialog();
-            showToast('English fields updated — review, then Save');
+            showToast(`${dir.toName} fields updated — review, then Save`);
         });
         freshCopy.addEventListener('click', async () => {
-            const text = sources.map(f => `[${f.label}]\n${inputs[f.key].value.trim()}`).join('\n\n');
+            const text = sources.map(f => `[${f.label}]\n${sideText(f, dir.from).trim()}`).join('\n\n');
             try {
                 await navigator.clipboard.writeText(text);
-                showToast('Korean copied to clipboard');
+                showToast(`${dir.fromName} copied to clipboard`);
             } catch {
                 // Clipboard blocked: select the first source so Ctrl+C works.
                 const first = list.querySelector('textarea[readonly]');
                 first?.focus();
                 first?.select();
-                showToast('Clipboard unavailable — select and copy the Korean manually', true);
+                showToast(`Clipboard unavailable — select and copy the ${dir.fromName} manually`, true);
             }
         });
 
@@ -406,53 +451,58 @@ export function createKoreanEditor({ formKey, collectionName, mount, showToast }
         list.querySelector('textarea:not([readonly])')?.focus();
     }
 
-    async function translateToEnglish() {
+    /** Translate every filled source field in one direction ('koToEn' | 'enToKo'). */
+    async function translate(dirKey) {
         if (busy) return;
-        const sources = sourceFields();
+        const dir = DIRECTIONS[dirKey];
+        const sources = sourceFields(dir);
         if (!sources.length) {
-            showToast('Enter Korean text first', true);
+            showToast(`Enter ${dir.fromName} text first`, true);
             return;
         }
-        const nonEmptyTargets = sources.filter(f => document.getElementById(f.enId)?.value.trim());
+        const nonEmptyTargets = sources.filter(f => sideText(f, dir.to).trim());
         if (nonEmptyTargets.length && !confirm(
-            `Replace ${nonEmptyTargets.length} English field(s) with a translation of the Korean?\n` +
+            `Replace ${nonEmptyTargets.length} filled ${dir.toName} field(s) with a translation of the ${dir.fromName}?\n` +
             'Nothing is saved until you press Save.')) return;
 
         const gen = generation;
-        busy = true;
-        translateBtn.disabled = true;
-        const prevLabel = translateBtn.textContent;
-        translateBtn.textContent = 'Translating…';
+        // Snapshot the source now so edits made mid-translation can't mix in.
+        const sourceText = {};
+        for (const f of sources) sourceText[f.key] = sideText(f, dir.from);
+        setBusy(true, dirKey, 'Translating…');
         let translator = null;
         try {
-            const got = await getBrowserTranslator(p => {
-                if (typeof p === 'number') translateBtn.textContent = `Downloading model… ${Math.round(p * 100)}%`;
+            const got = await getBrowserTranslator(dir, p => {
+                if (typeof p === 'number' && gen === generation) {
+                    setBusy(true, dirKey, `Downloading model… ${Math.round(p * 100)}%`);
+                }
             });
             if (gen !== generation) return;
             if (got.error) {
-                openManualDialog(got.error);
+                openManualDialog(dir, got.error);
                 return;
             }
             translator = got.translator;
-            translateBtn.textContent = 'Translating…';
+            setBusy(true, dirKey, 'Translating…');
             const values = {};
             for (const f of sources) {
-                values[f.key] = await translateField(translator, f, inputs[f.key].value);
+                values[f.key] = await translateField(translator, f, sourceText[f.key]);
                 if (gen !== generation) return; // switched entry mid-way: drop all
+                if (!values[f.key]) throw new Error(`the translator returned an empty result for ${f.label}`);
             }
-            applyEnglish(values);
-            showToast('English fields translated — review, then Save');
+            applyTo(dir.to, values);
+            showToast(`${dir.toName} fields translated — review, then Save`);
         } catch (e) {
-            if (gen === generation) openManualDialog('Browser translation failed: ' + (e?.message || e));
+            if (gen === generation) openManualDialog(dir, 'Browser translation failed: ' + (e?.message || e));
         } finally {
             try { translator?.destroy?.(); } catch { /* ignore */ }
-            busy = false;
-            translateBtn.disabled = false;
-            translateBtn.textContent = prevLabel;
+            setBusy(false);
         }
     }
 
-    translateBtn.addEventListener('click', translateToEnglish);
+    for (const [key, btn] of Object.entries(translateBtns)) {
+        btn.addEventListener('click', () => translate(key));
+    }
 
     const api = { load, reset, collect, payload };
     return api;

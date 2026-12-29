@@ -13,7 +13,7 @@ import {
     DEFAULT_RESUME_URL, safeResumeUrl, safeHttpsUrl,
     readCertifications, sortCertifications, certToFirestore,
 } from './site-links.js?release=certs-20261229';
-import { createKoreanEditor } from './admin-localization.js?release=certs-20261229';
+import { createKoreanEditor } from './admin-localization.js?release=ko-en-20261229';
 
 // ─── DOM References ──────────────────────────────
 const loginView = document.getElementById('login-view');
