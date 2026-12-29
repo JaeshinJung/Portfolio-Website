@@ -1,6 +1,6 @@
 /* Workspace shell for index.html: hash router, mobile navigation drawer, the
-   siteContent/home introduction, the skills categories and the
-   projects/experiences records. No
+   siteContent/home introduction, the skills categories, the certifications
+   (taken from the same skills read) and the projects/experiences records. No
    dependencies, no build step. Every Firestore string is rendered with
    textContent, never innerHTML, and every Firestore URL is parsed and
    protocol-checked before it reaches an href, src or iframe. */
@@ -9,6 +9,12 @@ import { getDoc, getDocs, collection, doc } from "https://www.gstatic.com/fireba
 import {
     DEFAULT_RESUME_URL, DEFAULT_CERT_URL, safeResumeUrl, safeHttpsUrl, readLinkField,
 } from './site-links.js?release=resume-links-20261222';
+import { t, applyStatic, mountToggle, localize } from './i18n.js?release=i18n-20261229';
+
+// Static labels in index.html, <html lang> and the EN/KO toggle. Runs before
+// any Firestore read resolves, so dynamic text is never overwritten.
+applyStatic();
+mountToggle(document.getElementById('ws-lang-toggle'));
 
 // ---- Small helpers ----
 
@@ -47,10 +53,11 @@ function externalUrl(value, protocols = ['https:', 'http:']) {
 // Hash routes the workspace renders itself. `group` and `label` feed the
 // header breadcrumb and the document title.
 const VIEWS = {
-    start: { group: 'Jae', label: 'Start here' },
-    about: { group: 'Introduction', label: 'About' },
-    skills: { group: 'Introduction', label: 'Skills' },
-    contact: { group: 'Introduction', label: 'Contact' },
+    start: { group: 'Jae', label: t('Start here') },
+    about: { group: t('Introduction'), label: t('About') },
+    skills: { group: t('Introduction'), label: t('Skills') },
+    certifications: { group: t('Introduction'), label: t('Certifications') },
+    contact: { group: t('Introduction'), label: t('Contact') },
 };
 
 // No hash opens Start here.
@@ -71,7 +78,7 @@ function hrefFor(kind, id) {
     return `#${routeKey(kind, id)}`;
 }
 
-// { view: 'start' | 'about' | 'skills' | 'contact' | 'notfound' } or { view: 'record', kind, id }.
+// { view: 'start' | 'about' | 'skills' | 'certifications' | 'contact' | 'notfound' } or { view: 'record', kind, id }.
 // id is null for a bare #projects / #experience.
 function parseRoute(raw) {
     // Own properties only, so #constructor, #toString etc. are not mistaken
@@ -124,11 +131,12 @@ function render({ moveFocus }) {
         meta = renderRecord(route);
     } else {
         clearRecord();
-        // Fetched the first time the view is opened, not on page load.
-        if (name === 'skills' && skills.state === 'idle') loadSkills();
+        // Fetched the first time either view is opened, not on page load.
+        // Skills and Certifications share the one skills read.
+        if ((name === 'skills' || name === 'certifications') && skills.state === 'idle') loadSkills();
         meta = Object.hasOwn(VIEWS, name)
             ? { ...VIEWS[name], navKey: name }
-            : { group: 'Workspace', label: 'Not found', navKey: null };
+            : { group: t('Workspace'), label: t('Not found'), navKey: null };
     }
 
     // Queried each time: the project and experience links are rebuilt
@@ -186,7 +194,7 @@ function openDrawer() {
     sidebar.classList.add('is-open');
     sidebar.setAttribute('role', 'dialog');
     sidebar.setAttribute('aria-modal', 'true');
-    sidebar.setAttribute('aria-label', 'Site navigation');
+    sidebar.setAttribute('aria-label', t('Site navigation'));
     menuBtn.setAttribute('aria-expanded', 'true');
     backdrop.hidden = false;
     body.inert = true;
@@ -322,7 +330,7 @@ function statusLine(message, onRetry) {
     box.setAttribute('role', 'status');
     box.appendChild(el('span', null, message));
     if (onRetry) {
-        const retry = el('button', 'ws-text-btn', 'Try again');
+        const retry = el('button', 'ws-text-btn', t('Try again'));
         retry.type = 'button';
         retry.addEventListener('click', onRetry);
         box.appendChild(retry);
@@ -356,7 +364,13 @@ const homeStatus = document.getElementById('home-status');
 
 // The same fallbacks the console page used when the document is missing.
 const FALLBACK_TITLE = 'Jaeshin Jung';
-const FALLBACK_SUBTITLE = 'CS Major · Game Design Minor at Texas A&M University';
+const FALLBACK_SUBTITLE = t('CS Major · Game Design Minor at Texas A&M University');
+
+// Translatable text fields of each CMS document kind (see i18n.js).
+const HOME_FIELDS = ['heroTitle', 'heroSubtitle', 'aboutMeText'];
+const SKILL_FIELDS = ['category', 'items'];
+const PROJECT_FIELDS = ['title', 'description', 'role', 'learned', 'privateMessage'];
+const EXPERIENCE_FIELDS = ['role', 'company', 'location', 'dateRange', 'achievements'];
 
 function showStatus(message, withRetry) {
     homeStatus.replaceChildren();
@@ -367,7 +381,7 @@ function showStatus(message, withRetry) {
         const retry = document.createElement('button');
         retry.type = 'button';
         retry.className = 'ws-text-btn';
-        retry.textContent = 'Try again';
+        retry.textContent = t('Try again');
         retry.addEventListener('click', loadHome);
         homeStatus.appendChild(retry);
     }
@@ -385,7 +399,9 @@ async function loadHome() {
     homeAbout.setAttribute('aria-busy', 'true');
     try {
         const snap = await getDoc(doc(db, 'siteContent', 'home'));
-        const data = snap.exists() ? snap.data() : {};
+        // Links are read from the source document; only text is localized.
+        const source = snap.exists() ? snap.data() : {};
+        const data = localize('siteContent', 'home', source, HOME_FIELDS);
 
         homeTitle.textContent = typeof data.heroTitle === 'string' && data.heroTitle.trim()
             ? data.heroTitle : FALLBACK_TITLE;
@@ -395,7 +411,7 @@ async function loadHome() {
             setProfileImage(data.profileImageUrl);
         }
 
-        applySiteLinks(data);
+        applySiteLinks(source);
 
         if (typeof data.aboutMeText === 'string' && data.aboutMeText.trim()) {
             renderProse(homeAbout, data.aboutMeText);
@@ -403,7 +419,7 @@ async function loadHome() {
             homeAbout.replaceChildren();
             const empty = document.createElement('p');
             empty.className = 'ws-empty';
-            empty.textContent = 'No introduction has been written yet.';
+            empty.textContent = t('No introduction has been written yet.');
             homeAbout.appendChild(empty);
         }
     } catch (err) {
@@ -412,7 +428,7 @@ async function loadHome() {
         homeSubtitle.textContent = FALLBACK_SUBTITLE;
         applySiteLinks({}); // the read failed: fall back to the defaults
         homeAbout.replaceChildren();
-        showStatus("Couldn't load the introduction.", true);
+        showStatus(t("Couldn't load the introduction."), true);
     } finally {
         finishLoading();
     }
@@ -428,19 +444,30 @@ async function loadHome() {
 const resumeSlots = [document.getElementById('start-resume'), document.getElementById('about-resume')];
 const resumeResources = document.getElementById('ws-resources-resume');
 const resumeResourceList = document.getElementById('resume-resource-list');
-// The certificate is a Skills item from the CMS; its verify link is added to
-// the matching item, whichever of home and skills loads first.
-const CERT_NAME = 'google ai professional certificate';
+// Certifications are Skills items from the CMS, matched on the English item
+// name (so the match survives translation) and shown on the Certifications
+// view instead of under Skills. `issuer` is the label under the name. The
+// verify link (siteContent/home certificateUrl) is added to the matching
+// card, whichever of home and skills loads first; with no usable URL the
+// card has no link at all.
+const CERTIFICATIONS = [
+    { name: 'google ai professional certificate', issuer: 'Google', verify: true },
+];
 let certHref = null;
+
+function certificationFor(enName) {
+    const key = enName.toLowerCase();
+    return CERTIFICATIONS.find(c => c.name === key) || null;
+}
 
 function applyCertLink(li) {
     li.querySelector('.ws-cert-link')?.remove();
     if (!certHref) return;
-    const a = el('a', 'ws-cert-link', 'Verify credential');
+    const a = el('a', 'ws-cert-link', t('Verify credential'));
     a.href = certHref;
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
-    a.appendChild(el('span', 'ws-sr', ' (opens in a new tab)'));
+    a.appendChild(el('span', 'ws-sr', t(' (opens in a new tab)')));
     li.appendChild(a);
 }
 
@@ -457,7 +484,7 @@ function resumeAnchor(resume, className) {
 }
 
 function resumeLabel(resume) {
-    return resume.local ? 'Download résumé (PDF)' : 'Open résumé (PDF)';
+    return t(resume.local ? 'Download résumé (PDF)' : 'Open résumé (PDF)');
 }
 
 function applySiteLinks(data) {
@@ -470,7 +497,7 @@ function applySiteLinks(data) {
         const a = resumeAnchor(resume, 'ws-prompt ws-resume-link');
         a.appendChild(navIcon(resume.local ? 'download' : 'external', 'ws-resume-icon'));
         a.appendChild(el('span', null, resumeLabel(resume)));
-        if (!resume.local) a.appendChild(el('span', 'ws-sr', ' (opens in a new tab)'));
+        if (!resume.local) a.appendChild(el('span', 'ws-sr', t(' (opens in a new tab)')));
         slot.appendChild(a);
     });
 
@@ -480,8 +507,8 @@ function applySiteLinks(data) {
         const a = resumeAnchor(resume);
         a.appendChild(el('span', 'ws-resource-name', resumeLabel(resume)));
         a.appendChild(el('span', 'ws-resource-host', resume.local
-            ? 'PDF download'
-            : `${new URL(resume.href).hostname.replace(/^www\./, '')} · opens in a new tab`));
+            ? t('PDF download')
+            : t('{host} · opens in a new tab', { host: new URL(resume.href).hostname.replace(/^www\./, '') })));
         const li = el('li');
         li.appendChild(a);
         resumeResourceList.appendChild(li);
@@ -489,7 +516,7 @@ function applySiteLinks(data) {
 
     const cert = readLinkField(data, 'certificateUrl', DEFAULT_CERT_URL, safeHttpsUrl);
     certHref = cert || null;
-    skillsBody.querySelectorAll('li[data-cert]').forEach(applyCertLink);
+    certBody.querySelectorAll('li[data-cert]').forEach(applyCertLink);
 }
 
 // ---- Introduction content: skills ----
@@ -511,80 +538,113 @@ function parseSkillItems(value) {
 
 const skillsBody = document.getElementById('skills-body');
 const skillsHeading = document.getElementById('skills-heading');
+const certBody = document.getElementById('certifications-body');
+const certHeading = document.getElementById('certifications-heading');
 
-// 'idle' until the view is first opened.
-const skills = { state: 'idle', categories: [], version: 0 };
+// 'idle' until Skills or Certifications is first opened. One read of the
+// skills collection fills both views.
+const skills = { state: 'idle', categories: [], certs: [], version: 0 };
 
 async function loadSkills() {
     const version = ++skills.version; // a newer retry supersedes this load
     skills.state = 'loading';
-    renderSkills();
+    renderSkillViews();
     try {
         const snap = await getDocs(collection(db, 'skills'));
         if (version !== skills.version) return;
-        const categories = snap.docs.map(s => {
-            const d = s.data();
-            return {
+        const certs = [];
+        const categories = [];
+        snap.docs.forEach(s => {
+            const source = s.data();
+            const d = localize('skills', s.id, source, SKILL_FIELDS);
+            // Translated items line up with the source by position; if the
+            // counts differ, show the source.
+            const enItems = parseSkillItems(source.items);
+            let items = parseSkillItems(d.items);
+            if (items.length !== enItems.length) items = enItems;
+            const category = {
                 id: s.id,
                 category: text(d.category),
-                items: parseSkillItems(d.items),
+                sortKey: text(source.category),
+                items: [],
                 order: Number(d.order) || 0,
             };
+            // Certification items move to the Certifications view, in the
+            // same order as they would have had under Skills.
+            items.forEach((item, i) => {
+                const cert = certificationFor(enItems[i].name);
+                if (cert) certs.push({ ...item, issuer: cert.issuer, verify: cert.verify, category, index: i });
+                else category.items.push(item);
+            });
+            // A category that held only certifications is not shown as an
+            // empty Skills group.
+            if (category.items.length || !enItems.length) categories.push(category);
         });
         // Client-side, by order, then category, then ID, like the records.
-        categories.sort((a, b) => {
+        const byCategory = (a, b) => {
             if (a.order !== b.order) return a.order - b.order;
-            if (a.category !== b.category) return a.category < b.category ? -1 : 1;
+            // English category, so the order is the same in both languages.
+            if (a.sortKey !== b.sortKey) return a.sortKey < b.sortKey ? -1 : 1;
             return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-        });
+        };
+        categories.sort(byCategory);
+        certs.sort((a, b) => byCategory(a.category, b.category) || a.index - b.index);
         skills.categories = categories;
+        skills.certs = certs.map(({ name, desc, issuer, verify }) => ({ name, desc, issuer, verify }));
         skills.state = 'ready';
     } catch (err) {
         if (version !== skills.version) return;
         console.error('Error loading skills:', err);
         skills.categories = [];
+        skills.certs = [];
         skills.state = 'error';
     }
+    renderSkillViews();
+}
+
+function renderSkillViews() {
     renderSkills();
+    renderCertifications();
+}
+
+// The loading skeleton / error line shared by Skills and Certifications, or
+// null once the read has succeeded.
+function skillsStatus(box, errorMessage) {
+    if (skills.state === 'loading') {
+        box.setAttribute('aria-busy', 'true');
+        const sk = el('div', 'ws-prose');
+        sk.setAttribute('aria-hidden', 'true');
+        sk.append(el('p', 'ws-skeleton'), el('p', 'ws-skeleton ws-skeleton-short'));
+        return sk;
+    }
+    box.removeAttribute('aria-busy');
+    return skills.state === 'error' ? statusLine(errorMessage, loadSkills) : null;
 }
 
 function renderSkills() {
     const hadFocus = skillsBody.contains(document.activeElement);
     const parts = [];
 
-    if (skills.state === 'loading') {
-        skillsBody.setAttribute('aria-busy', 'true');
-        const sk = el('div', 'ws-prose');
-        sk.setAttribute('aria-hidden', 'true');
-        sk.append(el('p', 'ws-skeleton'), el('p', 'ws-skeleton ws-skeleton-short'));
-        parts.push(sk);
-    } else {
-        skillsBody.removeAttribute('aria-busy');
-    }
-
-    if (skills.state === 'error') {
-        parts.push(statusLine("Couldn't load skills.", loadSkills));
+    const status = skillsStatus(skillsBody, t("Couldn't load skills."));
+    if (status) {
+        parts.push(status);
     } else if (skills.state === 'ready' && !skills.categories.length) {
-        parts.push(el('p', 'ws-empty', 'No skills have been added yet.'));
+        parts.push(el('p', 'ws-empty', t('No skills have been added yet.')));
     } else if (skills.state === 'ready') {
         skills.categories.forEach(c => {
             const group = el('section', 'ws-skill-group');
-            group.appendChild(el('h2', 'ws-skill-heading', c.category || 'Untitled'));
+            group.appendChild(el('h2', 'ws-skill-heading', c.category || t('Untitled')));
             if (c.items.length) {
                 const ul = el('ul', 'ws-skill-list');
                 c.items.forEach(item => {
                     const li = el('li', 'ws-skill');
                     if (item.name) li.appendChild(el('span', 'ws-skill-name', item.name));
                     if (item.desc) li.appendChild(el('span', 'ws-skill-desc', item.desc));
-                    if (item.name.toLowerCase() === CERT_NAME) {
-                        li.dataset.cert = '';
-                        applyCertLink(li);
-                    }
                     ul.appendChild(li);
                 });
                 group.appendChild(ul);
             } else {
-                group.appendChild(el('p', 'ws-empty', 'Nothing listed in this category yet.'));
+                group.appendChild(el('p', 'ws-empty', t('Nothing listed in this category yet.')));
             }
             parts.push(group);
         });
@@ -593,6 +653,37 @@ function renderSkills() {
     skillsBody.replaceChildren(...parts);
     // e.g. "Try again" was pressed and has just been removed.
     if (hadFocus) skillsHeading.focus({ preventScroll: true });
+}
+
+// ---- Introduction content: certifications ----
+
+function renderCertifications() {
+    const hadFocus = certBody.contains(document.activeElement);
+    const parts = [];
+
+    const status = skillsStatus(certBody, t("Couldn't load certifications."));
+    if (status) {
+        parts.push(status);
+    } else if (skills.state === 'ready' && !skills.certs.length) {
+        parts.push(el('p', 'ws-empty', t('No certifications have been added yet.')));
+    } else if (skills.state === 'ready') {
+        const ul = el('ul', 'ws-cert-list');
+        skills.certs.forEach(cert => {
+            const li = el('li', 'ws-cert');
+            if (cert.name) li.appendChild(el('h2', 'ws-cert-name', cert.name));
+            if (cert.issuer) li.appendChild(el('p', 'ws-cert-issuer', t('Issued by {issuer}', { issuer: cert.issuer })));
+            if (cert.desc) li.appendChild(el('p', 'ws-cert-desc', cert.desc));
+            if (cert.verify) {
+                li.dataset.cert = '';
+                applyCertLink(li);
+            }
+            ul.appendChild(li);
+        });
+        parts.push(ul);
+    }
+
+    certBody.replaceChildren(...parts);
+    if (hadFocus) certHeading.focus({ preventScroll: true });
 }
 
 // ---- Records: projects and experiences ----
@@ -636,13 +727,14 @@ function normalizeExperience(id, d) {
 const COLLECTIONS = {
     projects: {
         path: 'projects',
-        group: 'Projects',
-        noun: 'project',
-        plural: 'projects',
+        group: t('Projects'),
+        noun: t('project'),
+        plural: t('projects'),
         nav: document.getElementById('nav-projects-list'),
         navLabel: document.getElementById('nav-projects'),
         normalize: normalizeProject,
-        name: r => r.title || 'Untitled project',
+        fields: PROJECT_FIELDS,
+        name: r => r.title || t('Untitled project'),
         build: buildProject,
         state: 'loading',
         records: [],
@@ -651,13 +743,14 @@ const COLLECTIONS = {
     },
     experience: {
         path: 'experiences',
-        group: 'Experience',
-        noun: 'role',
-        plural: 'experience',
+        group: t('Experience'),
+        noun: t('role'),
+        plural: t('experience'),
         nav: document.getElementById('nav-experience-list'),
         navLabel: document.getElementById('nav-experience'),
         normalize: normalizeExperience,
-        name: r => r.role || 'Untitled role',
+        fields: EXPERIENCE_FIELDS,
+        name: r => r.role || t('Untitled role'),
         build: buildExperience,
         state: 'loading',
         records: [],
@@ -674,14 +767,26 @@ async function loadCollection(kind) {
     try {
         const snap = await getDocs(collection(db, c.path));
         if (version !== c.version) return;
-        const records = snap.docs.map(s => c.normalize(s.id, s.data()));
-        records.sort((a, b) => {
+        // Sorted on the English record so the order is the same in both
+        // languages; displayed with the localized text fields. The raw
+        // document is localized first (exact match against the bundle's
+        // English source), then normalized. IDs and URLs always come from
+        // the source document.
+        const sorted = snap.docs.map(s => {
+            const source = s.data();
+            return {
+                en: c.normalize(s.id, source),
+                record: c.normalize(s.id, localize(c.path, s.id, source, c.fields)),
+            };
+        });
+        sorted.sort(({ en: a }, { en: b }) => {
             if (a.order !== b.order) return a.order - b.order;
             const nameA = c.name(a);
             const nameB = c.name(b);
             if (nameA !== nameB) return nameA < nameB ? -1 : 1;
             return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
         });
+        const records = sorted.map(s => s.record);
         c.records = records;
         c.byId = new Map(records.map(r => [r.id, r]));
         c.state = 'ready';
@@ -749,16 +854,16 @@ function renderNav(kind) {
     const items = [];
 
     if (c.state === 'loading') {
-        items.push(navNote('Loading…'));
+        items.push(navNote(t('Loading…')));
     } else if (c.state === 'error') {
-        const note = navNote(`Couldn't load ${c.plural}.`);
-        const retry = el('button', 'ws-text-btn ws-text-btn-sm', 'Try again');
+        const note = navNote(t("Couldn't load {plural}.", { plural: c.plural }));
+        const retry = el('button', 'ws-text-btn ws-text-btn-sm', t('Try again'));
         retry.type = 'button';
         retry.addEventListener('click', () => loadCollection(kind));
         note.appendChild(retry);
         items.push(note);
     } else if (!c.records.length) {
-        items.push(navNote(`No ${c.plural} yet.`));
+        items.push(navNote(t('No {plural} yet.', { plural: c.plural })));
     } else {
         c.records.forEach(r => {
             const a = el('a', 'ws-nav-link ws-nav-link-record');
@@ -820,10 +925,10 @@ function renderRecord({ kind, id }) {
 
     let label;
     if (record) label = c.name(record);
-    else if (c.state === 'loading') label = 'Loading…';
-    else if (c.state === 'error') label = "Couldn't load";
-    else if (!c.records.length) label = `No ${c.plural} yet`;
-    else label = 'Not found';
+    else if (c.state === 'loading') label = t('Loading…');
+    else if (c.state === 'error') label = t("Couldn't load");
+    else if (!c.records.length) label = t('No {plural} yet', { plural: c.plural });
+    else label = t('Not found');
 
     const key = `${kind}\n${id}\n${c.state}\n${c.version}`;
     if (key !== recordKey) {
@@ -876,14 +981,14 @@ function nextPrompts(kind, id) {
     const i = c.records.findIndex(r => r.id === id);
     if (c.records.length > 1 && i !== -1) {
         const next = c.records[(i + 1) % c.records.length];
-        links.push([hrefFor(kind, next.id), `Next ${c.noun}: ${c.name(next)}`]);
+        links.push([hrefFor(kind, next.id), t('Next {noun}: {name}', { noun: c.noun, name: c.name(next) })]);
     }
-    if (kind === 'projects') links.push(['#experience', 'Where have you worked?']);
-    else links.push(['#projects', 'What have you built?']);
-    links.push(['#contact', 'How can I reach you?']);
+    if (kind === 'projects') links.push(['#experience', t('Where have you worked?')]);
+    else links.push(['#projects', t('What have you built?')]);
+    links.push(['#contact', t('How can I reach you?')]);
 
     const box = el('div', 'ws-prompts');
-    const label = el('h2', 'ws-section-label', 'Where to next');
+    const label = el('h2', 'ws-section-label', t('Where to next'));
     label.id = 'record-prompts-label';
     const ul = el('ul', 'ws-prompt-list');
     ul.setAttribute('aria-labelledby', label.id);
@@ -919,7 +1024,7 @@ function resourceLink(label, url) {
 
 function buildLoading(c) {
     recordView.setAttribute('aria-busy', 'true');
-    const head = recordHeader(c.group, 'Loading…');
+    const head = recordHeader(c.group, t('Loading…'));
     head.querySelector('h1').classList.add('ws-loading');
     const sk = el('div', 'ws-prose');
     sk.setAttribute('aria-hidden', 'true');
@@ -931,15 +1036,15 @@ function buildError(kind) {
     const c = COLLECTIONS[kind];
     recordView.removeAttribute('aria-busy');
     recordView.append(
-        recordHeader(c.group, `Couldn't load ${c.plural}`),
-        statusLine('The connection to the portfolio database failed.', () => loadCollection(kind)),
+        recordHeader(c.group, t("Couldn't load {plural}", { plural: c.plural })),
+        statusLine(t('The connection to the portfolio database failed.'), () => loadCollection(kind)),
     );
 }
 
 function buildEmpty(c) {
     recordView.removeAttribute('aria-busy');
-    recordView.append(recordHeader(c.group, `No ${c.plural} yet`,
-        `Nothing has been added to ${c.group} yet.`));
+    recordView.append(recordHeader(c.group, t('No {plural} yet', { plural: c.plural }),
+        t('Nothing has been added to {group} yet.', { group: c.group })));
 }
 
 function buildMissing(kind) {
@@ -947,12 +1052,12 @@ function buildMissing(kind) {
     recordView.removeAttribute('aria-busy');
     const first = c.records[0];
     const back = el('p');
-    const a = el('a', 'ws-prompt', `Open ${c.name(first)}`);
+    const a = el('a', 'ws-prompt', t('Open {name}', { name: c.name(first) }));
     a.href = hrefFor(kind, first.id);
     back.appendChild(a);
     recordView.append(
-        recordHeader(c.group, `This ${c.noun} isn't here`,
-            'It may have been removed, or the link is out of date.'),
+        recordHeader(c.group, t("This {noun} isn't here", { noun: c.noun }),
+            t('It may have been removed, or the link is out of date.')),
         back,
     );
 }
@@ -977,7 +1082,7 @@ function screenshot(title, url) {
 
     const figure = el('figure', 'ws-figure');
     const img = el('img');
-    img.alt = `${title} — screenshot`;
+    img.alt = t('{title} — screenshot', { title });
     img.decoding = 'async';
     img.addEventListener('error', () => { figure.hidden = true; }, { once: true });
     if (webp) {
@@ -1001,19 +1106,19 @@ function playControl(p, title) {
     const box = el('div', 'ws-play');
     if (!canPlay) {
         box.appendChild(el('p', 'ws-empty',
-            'The playable build needs a keyboard and mouse, so it is offered in desktop browsers.'));
+            t('The playable build needs a keyboard and mouse, so it is offered in desktop browsers.')));
         return box;
     }
-    const start = el('button', 'ws-text-btn', 'Play in browser');
+    const start = el('button', 'ws-text-btn', t('Play in browser'));
     start.type = 'button';
     start.addEventListener('click', () => {
         const frame = el('iframe', 'ws-play-frame');
-        frame.title = `${title} — playable build`;
+        frame.title = t('{title} — playable build', { title });
         frame.allow = 'autoplay; fullscreen; gamepad';
         frame.allowFullscreen = true;
         frame.src = p.playUrl;
 
-        const stop = el('button', 'ws-text-btn', 'Close game');
+        const stop = el('button', 'ws-text-btn', t('Close game'));
         stop.type = 'button';
         stop.addEventListener('click', () => {
             frame.src = 'about:blank';
@@ -1034,18 +1139,18 @@ function playControl(p, title) {
 function buildProject(p) {
     recordView.removeAttribute('aria-busy');
     const title = COLLECTIONS.projects.name(p);
-    const parts = [recordHeader('Project', title)];
+    const parts = [recordHeader(t('Project'), title)];
 
     const overview = [];
     const figure = p.imageUrl ? screenshot(title, p.imageUrl) : null;
     if (figure) overview.push(figure);
     if (p.description) overview.push(prose(p.description));
-    if (overview.length) parts.push(turn('What is it?', ...overview));
-    if (p.role) parts.push(turn('What was your role?', prose(p.role)));
-    if (p.learned.length) parts.push(turn('What did you learn?', bulletList(p.learned)));
-    if (p.playUrl) parts.push(turn('Can I try it?', playControl(p, title)));
+    if (overview.length) parts.push(turn(t('What is it?'), ...overview));
+    if (p.role) parts.push(turn(t('What was your role?'), prose(p.role)));
+    if (p.learned.length) parts.push(turn(t('What did you learn?'), bulletList(p.learned)));
+    if (p.playUrl) parts.push(turn(t('Can I try it?'), playControl(p, title)));
     if (parts.length === 1) {
-        parts.push(el('p', 'ws-empty', 'No details have been written for this project yet.'));
+        parts.push(el('p', 'ws-empty', t('No details have been written for this project yet.')));
     }
     parts.push(nextPrompts('projects', p.id));
     recordView.append(...parts);
@@ -1053,22 +1158,22 @@ function buildProject(p) {
     // Resources: repository (or its confidentiality note), demo, stack.
     const links = el('ul', 'ws-resource-list');
     if (p.repoPublic && p.repoUrl) {
-        links.appendChild(resourceLink('Source code', p.repoUrl));
+        links.appendChild(resourceLink(t('Source code'), p.repoUrl));
     } else if (!p.repoPublic) {
         // A private repository is not missing data: it is the note.
         const li = el('li', 'ws-resource-note');
-        li.appendChild(el('span', 'ws-resource-name', 'Source code is private'));
+        li.appendChild(el('span', 'ws-resource-name', t('Source code is private')));
         li.appendChild(el('span', 'ws-resource-host',
-            p.privateMessage || 'Due to security regulations, the code is kept confidential.'));
+            p.privateMessage || t('Due to security regulations, the code is kept confidential.')));
         links.appendChild(li);
     }
-    if (p.demoUrl) links.appendChild(resourceLink('Demo video', p.demoUrl));
-    if (links.hasChildNodes()) resourceSection('This project', links);
+    if (p.demoUrl) links.appendChild(resourceLink(t('Demo video'), p.demoUrl));
+    if (links.hasChildNodes()) resourceSection(t('This project'), links);
 
     if (p.stack.length) {
         const chips = el('ul', 'ws-chip-list');
         p.stack.forEach(s => chips.appendChild(el('li', 'ws-chip', s)));
-        resourceSection('Built with', chips);
+        resourceSection(t('Built with'), chips);
     }
 }
 
@@ -1076,7 +1181,7 @@ function buildProject(p) {
 
 function buildExperience(x) {
     recordView.removeAttribute('aria-busy');
-    const head = recordHeader('Experience', COLLECTIONS.experience.name(x), x.company);
+    const head = recordHeader(t('Experience'), COLLECTIONS.experience.name(x), x.company);
     const facts = [x.dateRange, x.location].filter(Boolean);
     if (facts.length) {
         const meta = el('p', 'ws-meta');
@@ -1085,17 +1190,17 @@ function buildExperience(x) {
     }
     const parts = [head];
     parts.push(x.achievements.length
-        ? turn('What did you work on?', bulletList(x.achievements))
-        : el('p', 'ws-empty', 'No details have been written for this role yet.'));
+        ? turn(t('What did you work on?'), bulletList(x.achievements))
+        : el('p', 'ws-empty', t('No details have been written for this role yet.')));
     parts.push(nextPrompts('experience', x.id));
     recordView.append(...parts);
 
     const dl = el('dl', 'ws-facts');
     [['Company', x.company], ['Location', x.location], ['Dates', x.dateRange]].forEach(([k, v]) => {
         if (!v) return;
-        dl.append(el('dt', null, k), el('dd', null, v));
+        dl.append(el('dt', null, t(k)), el('dd', null, v));
     });
-    if (dl.hasChildNodes()) resourceSection('This role', dl);
+    if (dl.hasChildNodes()) resourceSection(t('This role'), dl);
 }
 
 // ---- Start here: featured sessions ----
@@ -1143,7 +1248,7 @@ function renderFeatured() {
         label.appendChild(el('span', 'ws-featured-title', c.name(r)));
         // Experience: the company; project: just the kind. The hidden comma
         // keeps the two apart in the link's accessible name.
-        const sub = kind === 'experience' ? r.company : 'Project';
+        const sub = kind === 'experience' ? r.company : t('Project');
         if (sub) {
             const span = el('span', 'ws-featured-sub');
             span.append(el('span', 'ws-sr', ', '), sub);
@@ -1155,10 +1260,10 @@ function renderFeatured() {
         items.push(li);
     });
 
-    if (loading) items.push(featuredNote('Loading…'));
+    if (loading) items.push(featuredNote(t('Loading…')));
     failed.forEach(kind => {
-        const note = featuredNote(`Couldn't load ${COLLECTIONS[kind].plural}.`);
-        const retry = el('button', 'ws-text-btn ws-text-btn-sm', 'Try again');
+        const note = featuredNote(t("Couldn't load {plural}.", { plural: COLLECTIONS[kind].plural }));
+        const retry = el('button', 'ws-text-btn ws-text-btn-sm', t('Try again'));
         retry.type = 'button';
         retry.addEventListener('click', () => loadCollection(kind));
         note.appendChild(retry);

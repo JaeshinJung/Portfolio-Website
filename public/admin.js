@@ -12,6 +12,7 @@ import {
 import {
     DEFAULT_RESUME_URL, DEFAULT_CERT_URL, safeResumeUrl, safeHttpsUrl,
 } from './site-links.js?release=resume-links-20261222';
+import { createKoreanEditor } from './admin-localization.js?release=ko-admin-20261229';
 
 // ─── DOM References ──────────────────────────────
 const loginView = document.getElementById('login-view');
@@ -148,6 +149,25 @@ function esc(text) {
     return d.innerHTML;
 }
 
+// ─── Korean (ko) editors — see admin-localization.js ─
+// Top-level fields stay canonical English; Korean is an optional `ko` map
+// on the same document, written by the existing Save buttons below.
+const koEditor = (formKey, collectionName) => createKoreanEditor({
+    formKey, collectionName, showToast,
+    mount: document.getElementById(`ko-${formKey}-panel`),
+});
+const homeKo = koEditor('home', 'siteContent');
+const projKo = koEditor('projects', 'projects');
+const expKo = koEditor('experiences', 'experiences');
+const skillKo = koEditor('skills', 'skills');
+
+// Adds the `ko` payload unless it should be omitted (new doc, no Korean).
+function withKo(data, editor, mode) {
+    const ko = editor.payload(mode);
+    if (ko !== undefined) data.ko = ko;
+    return data;
+}
+
 // ============================================================
 // PROJECTS CRUD
 // ============================================================
@@ -279,6 +299,7 @@ async function loadProjects() {
             projPrivateMsg.value = d.privateMessage || 'Due to security regulations, the code is kept confidential.';
             projRepoContainer.style.display = isPublic ? '' : 'none';
             projPrivateContainer.style.display = isPublic ? 'none' : '';
+            projKo.load(docSnap.id, d);
 
             projFormTitle.textContent = '✎ Edit Project';
             projCancelBtn.style.display = 'inline-block';
@@ -316,10 +337,10 @@ projSaveBtn.addEventListener('click', async () => {
 
     try {
         if (projEditId.value) {
-            await updateDoc(doc(db, 'projects', projEditId.value), data);
+            await updateDoc(doc(db, 'projects', projEditId.value), withKo(data, projKo, 'update'));
             showToast('Project updated');
         } else {
-            await addDoc(collection(db, 'projects'), data);
+            await addDoc(collection(db, 'projects'), withKo(data, projKo, 'add'));
             showToast('Project added');
         }
         resetProjectForm();
@@ -349,6 +370,7 @@ function resetProjectForm() {
     projPrivateContainer.style.display = 'none';
     projFormTitle.textContent = '+ Add Project';
     projCancelBtn.style.display = 'none';
+    projKo.reset();
 }
 
 // ============================================================
@@ -398,6 +420,7 @@ async function loadExperiences() {
             expDate.value = d.dateRange || '';
             expAchievements.value = (d.achievements || []).join('\n');
             expOrder.value = d.order ?? 0;
+            expKo.load(docSnap.id, d);
             expFormTitle.textContent = '✎ Edit Experience';
             expCancelBtn.style.display = 'inline-block';
             // Switch tab
@@ -427,10 +450,10 @@ expSaveBtn.addEventListener('click', async () => {
 
     try {
         if (expEditId.value) {
-            await updateDoc(doc(db, 'experiences', expEditId.value), data);
+            await updateDoc(doc(db, 'experiences', expEditId.value), withKo(data, expKo, 'update'));
             showToast('Experience updated');
         } else {
-            await addDoc(collection(db, 'experiences'), data);
+            await addDoc(collection(db, 'experiences'), withKo(data, expKo, 'add'));
             showToast('Experience added');
         }
         resetExpForm();
@@ -452,6 +475,7 @@ function resetExpForm() {
     expOrder.value = '0';
     expFormTitle.textContent = '+ Add Experience';
     expCancelBtn.style.display = 'none';
+    expKo.reset();
 }
 
 // ============================================================
@@ -481,7 +505,9 @@ async function loadHome() {
         homeAboutMe.value = data.aboutMeText || '';
         homeResumeUrl.value = linkFieldValue(data, 'resumeUrl', DEFAULT_RESUME_URL);
         homeCertUrl.value = linkFieldValue(data, 'certificateUrl', DEFAULT_CERT_URL);
+        homeKo.load('home', data);
     } catch(e) {
+        homeKo.reset();
         showToast('Failed to load home data', true);
     }
 }
@@ -513,7 +539,7 @@ homeSaveBtn.addEventListener('click', async () => {
     };
 
     try {
-        await setDoc(doc(db, 'siteContent', 'home'), data, { merge: true });
+        await setDoc(doc(db, 'siteContent', 'home'), withKo(data, homeKo, 'merge'), { merge: true });
         showToast('Home Content saved');
     } catch(e) {
         showToast('Error saving: ' + e.message, true);
@@ -561,6 +587,7 @@ async function loadSkills() {
             skillCategory.value = d.category || '';
             skillItems.value = d.items || '';
             skillOrder.value = d.order ?? 0;
+            skillKo.load(docSnap.id, d);
             skillFormTitle.textContent = '✎ Edit Skill Category';
             skillCancelBtn.style.display = 'inline-block';
             window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -585,10 +612,10 @@ skillSaveBtn.addEventListener('click', async () => {
 
     try {
         if (skillEditId.value) {
-            await updateDoc(doc(db, 'skills', skillEditId.value), data);
+            await updateDoc(doc(db, 'skills', skillEditId.value), withKo(data, skillKo, 'update'));
             showToast('Skill Category updated');
         } else {
-            await addDoc(collection(db, 'skills'), data);
+            await addDoc(collection(db, 'skills'), withKo(data, skillKo, 'add'));
             showToast('Skill Category added');
         }
         resetSkillForm();
@@ -607,4 +634,5 @@ function resetSkillForm() {
     skillOrder.value = '0';
     skillFormTitle.textContent = '+ Add Skill Category';
     skillCancelBtn.style.display = 'none';
+    skillKo.reset();
 }
